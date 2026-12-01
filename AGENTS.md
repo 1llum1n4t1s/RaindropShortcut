@@ -100,7 +100,7 @@ Service Worker。OAuth 2.0 フロー (`chrome.identity.launchWebAuthFlow` + stat
 CSS カスタムプロパティでライト/ダーク切替。`auto` = OS 追従、`light`/`dark` = `<html>` にクラス付与で強制。
 
 ### ストア画像 (webstore/)
-Kagayoi 共通キット vitrina（`webstore/vitrina/`。`Kagayoi.Support/clients/chrome-extension/store-assets/` の逐語コピーで改変しない。同期は同ディレクトリの `sync-kit.mjs --repo <このリポジトリ>`）が、実拡張を puppeteer の Chrome for Testing へ読み込み、9 言語のスクリーンショット 4 枚とタイル 2 種を生成する。
+Kagayoi 共通キット vitrina（`webstore/vitrina/`。`Kagayoi.Support/clients/chrome-extension/store-assets/` の逐語コピーで改変しない。同期は同ディレクトリの `sync-kit.mjs --repo <このリポジトリ>`）が、実拡張を puppeteer の Chrome for Testing（無ければインストール済みの Chrome を自動で使う。`PUPPETEER_EXECUTABLE_PATH` を指定すればそれが優先）へ読み込み、9 言語のスクリーンショット 4 枚とタイル 2 種を生成する。
 - 設定は `webstore/store-assets.json`、撮影前操作と Raindrop.io API の架空応答は `webstore/store-assets.steps.mjs`。ログイン済み状態は storage のダミートークン、API は Service Worker へ CDP の Fetch を張って固定応答、favicon は中立 SVG に差し替える。実トークン・実データ・他社ロゴは使わない。
 - `webstore/vitrina/vitrina.mjs generate` を直接呼ぶ（`--work-dir` 省略時は `%TEMP%\vitrina-RaindropShortcut`）。出力は `webstore/images/<locale>/screenshot-NN.png` と `tile-small.png` / `tile-marquee.png`（gitignore）。検証は `bun webstore/vitrina/vitrina.mjs verify`。
 - AMO のプレビュー画像は `webstore/images/ja/screenshot-01〜03.png`（`scripts/Update-AmoPreviews.ps1`）。

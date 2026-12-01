@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultWorkDir, loadConfig, loadMessages, LOCALES, SIZES, escapeHtml } from "./lib/config.mjs";
-import { CaptureSession, launchBrowser, assertWorkDir, importPuppeteer, seedChromeProfile } from "./lib/capture.mjs";
+import { CaptureSession, launchBrowser, assertWorkDir, importPuppeteer, logChrome, resolveChrome, seedChromeProfile } from "./lib/capture.mjs";
 import { renderPage, slideBody, tileMarqueeBody, tileSmallBody } from "./lib/compose.mjs";
 import { detectUiDefects, verifyImages } from "./lib/checks.mjs";
 
@@ -217,7 +217,9 @@ async function sheet(opts) {
   // プロファイルは OS の一時フォルダー（C:）へ作らず、--work-dir（未指定は既定の work-dir。generate と同じ）に置く
   const userDataDir = path.join(opts["work-dir"] ?? defaultWorkDir(repoRoot), `sheet-profile-${process.pid}`);
   seedChromeProfile(userDataDir); // Windows アカウントのロック防止（lib/capture.mjs のコメント参照）
-  const browser = await puppeteer.launch({ headless: true, userDataDir, args: process.platform === "win32" ? [] : ["--no-sandbox"] });
+  const choice = await resolveChrome(puppeteer);
+  const browser = await puppeteer.launch({ headless: true, userDataDir, args: process.platform === "win32" ? [] : ["--no-sandbox"], ...choice.launchOptions });
+  await logChrome(choice, browser);
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 100, deviceScaleFactor: 1 }); // fullPage で内容の高さに切り詰める

@@ -1,4 +1,6 @@
-// capture.mjs — 実拡張を puppeteer 同梱の Chrome for Testing へ読み込み、ロケール別に実UIを撮影する。
+// capture.mjs — 実拡張を Chrome へ読み込み、ロケール別に実UIを撮影する。
+// Chrome は PUPPETEER_EXECUTABLE_PATH → puppeteer 既定の Chrome for Testing → インストール済みの Chrome の順で選ぶ
+// （chooseChrome / resolveChrome）。ブラウザ本体のダウンロードはしない。
 //
 // 方式（スパイクで Windows + Bun 1.4 にて確認済み）:
 //  - puppeteer.launch({ headless: true, pipe: true, enableExtensions: true }) + browser.installExtension(dir)。
@@ -88,6 +90,44 @@ export function seedChromeProfile(userDataDir) {
   fs.writeFileSync(prefsFile, JSON.stringify(prefs));
 }
 
+/**
+ * 使う Chrome を決める純粋関数。順番: 環境変数 PUPPETEER_EXECUTABLE_PATH → puppeteer 既定の Chrome for Testing
+ * （実在する場合）→ インストール済みの Chrome → どれも無ければ puppeteer の既定の挙動とエラーに任せる。
+ * @param {{ envPath?: string, bundledPath?: string|null, systemPath?: string|null }} input
+ *   bundledPath / systemPath は「実在が確かめられたパス」だけを渡す（無ければ null）。
+ * @returns {{ kind: "env"|"bundled"|"system"|"default", path: string|null, launchOptions: object }}
+ */
+export function chooseChrome({ envPath, bundledPath, systemPath } = {}) {
+  if (envPath) return { kind: "env", path: envPath, launchOptions: {} };
+  if (bundledPath) return { kind: "bundled", path: bundledPath, launchOptions: {} };
+  if (systemPath) return { kind: "system", path: systemPath, launchOptions: { executablePath: systemPath } };
+  return { kind: "default", path: null, launchOptions: {} };
+}
+
+/**
+ * puppeteer に問い合わせて chooseChrome の入力を集める（puppeteer 25.14〜25.19 で確認: executablePath() は Promise を返し、
+ * キャッシュに無くても実在しないパスを返す（内部の validatePath=true では例外）。executablePath("chrome") は
+ * インストール済みの Chrome のパスを返し、無ければ例外）。どちらの挙動でも existsSync で確かめる。
+ */
+export async function resolveChrome(puppeteer, { env = process.env, exists = fs.existsSync } = {}) {
+  const found = async (...args) => {
+    try {
+      const p = await puppeteer.executablePath(...args); // Promise を返す（25.14〜25.19）
+      return p && exists(p) ? p : null;
+    } catch { return null; }
+  };
+  const envPath = env.PUPPETEER_EXECUTABLE_PATH || undefined;
+  if (envPath) return chooseChrome({ envPath });
+  return chooseChrome({ bundledPath: await found(), systemPath: await found("chrome") });
+}
+
+/** 起動した Chrome を 1 行で記録する（種別・パス・版）。 */
+export async function logChrome(choice, browser) {
+  let version = "";
+  try { version = await browser.version(); } catch { /* 版が取れなくても続ける */ }
+  console.log(`[vitrina] Chrome: ${choice.kind}${choice.path ? ` ${choice.path}` : ""}${version ? ` (${version})` : ""}`);
+}
+
 /** ブラウザを起動する。extension=false は smoke（実拡張を読まない）。 */
 export async function launchBrowser({ workDir, extension }) {
   assertWorkDir(workDir);
@@ -97,7 +137,10 @@ export async function launchBrowser({ workDir, extension }) {
   seedChromeProfile(userDataDir); // Windows アカウントのロック防止（上記コメント参照）
   const args = ["--host-resolver-rules=MAP * ~NOTFOUND"];
   if (process.platform !== "win32") args.push("--no-sandbox");
-  return puppeteer.launch({ headless: true, pipe: true, enableExtensions: !!extension, userDataDir, args });
+  const choice = await resolveChrome(puppeteer);
+  const browser = await puppeteer.launch({ headless: true, pipe: true, enableExtensions: !!extension, userDataDir, args, ...choice.launchOptions });
+  await logChrome(choice, browser);
+  return browser;
 }
 
 export class CaptureSession {
