@@ -1,7 +1,7 @@
 /*
  * <kagayoi-support-footer> — Chrome 拡張の設定画面に置く共通フッター。
  *
- * 「お問い合わせ」と「評価をお願いします！★★★★★」の 2 ボタンをまとめて描画する。
+ * 「お問い合わせ」と「評価をお願いします」の 2 ボタンをまとめて描画する。
  * 全拡張で同じ組み込み方にするための部品で、拡張側では次の 3 行だけを書く。
  *
  *   <kagayoi-support-footer product-id="my-extension" product-name="拡張機能名"></kagayoi-support-footer>
@@ -29,15 +29,15 @@
   // 組み込みラベル（9言語）。キーは contact-form.js の resolveLanguage() が返す内部コードと同じ。
   // 解決順は 属性 → 拡張の _locales → ここ、のまま変えない（_locales のキー名も kagayoiSupportContact / Rate）。
   const LABELS = {
-    ja: { contact: "お問い合わせ", rate: "評価をお願いします！" },
-    en: { contact: "Contact support", rate: "Please rate us!" },
-    de: { contact: "Support kontaktieren", rate: "Bitte bewerten Sie uns!" },
-    es: { contact: "Contactar con soporte", rate: "¡Déjenos su valoración!" },
-    fr: { contact: "Contacter le support", rate: "Évaluez-nous !" },
-    ko: { contact: "문의하기", rate: "평가해 주세요!" },
-    pt_BR: { contact: "Falar com o suporte", rate: "Avalie-nos!" },
-    zh_CN: { contact: "联系支持", rate: "请给我们评分！" },
-    zh_TW: { contact: "聯絡支援", rate: "請為我們評分！" },
+    ja: { contact: "お問い合わせ", rate: "評価をお願いします" },
+    en: { contact: "Contact support", rate: "Rate this extension" },
+    de: { contact: "Support kontaktieren", rate: "Erweiterung bewerten" },
+    es: { contact: "Contactar con soporte", rate: "Valorar la extensión" },
+    fr: { contact: "Contacter le support", rate: "Évaluer l'extension" },
+    ko: { contact: "문의하기", rate: "평가하기" },
+    pt_BR: { contact: "Falar com o suporte", rate: "Avaliar a extensão" },
+    zh_CN: { contact: "联系支持", rate: "为扩展评分" },
+    zh_TW: { contact: "聯絡支援", rate: "為擴充功能評分" },
   }
   const STYLESHEET_URL = bundledStylesheetUrl("kagayoi-support-footer.css")
 
@@ -300,12 +300,7 @@
       text.className = "rate-label"
       text.textContent = label(this, api, "rate-label", "kagayoiSupportRate", "rate")
 
-      const stars = document.createElement("span")
-      stars.className = "stars"
-      stars.setAttribute("aria-hidden", "true")
-      stars.textContent = "★★★★★"
-
-      link.append(text, stars)
+      link.append(text)
       return link
     }
 
