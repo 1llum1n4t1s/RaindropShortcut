@@ -10,4 +10,6 @@
 
 ## 影響範囲
 
-node-forge は配布物に含まれない。呼出しは adbkit の TCPUSB ブリッジにあり、既存の build / lint / sign は使わない。移行はアプリの権限・保存データ・配信方式を変えない。
+node-forge は配布物に含まれない（配布物は manifest・アイコン・`_locales/`・`src/` のみ）。adbkit の node-forge 利用は `adb/auth.js`（TCPUSB ソケットが読み込む ADB 認証）と CLI にある。この修正はアプリの権限・保存データ・配信方式を変えない。
+
+web-ext 配下の deepmerge・minimatch・multimatch などは別の脆弱性で、`patches/` と `overrides` で対処し、`bun run test:dependencies`（`scripts/dependency-security.test.cjs`）で確認する。

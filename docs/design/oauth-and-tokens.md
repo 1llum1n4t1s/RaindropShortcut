@@ -6,7 +6,7 @@ Raindrop.io の OAuth 認証情報とトークンを background に閉じ込め�
 
 ## データフロー
 
-- `LOGIN`: background が `chrome.identity.launchWebAuthFlow` で認可コードを取得し、ランダムな `state` を照合してトークンへ交換する。クライアント設定はブラウザ別に `OAuthClients` から選ぶ。
+- `LOGIN`: background が `chrome.identity.launchWebAuthFlow` で認可コードを取得し、ランダムな `state` を照合してトークンへ交換する。クライアント設定は、`getRedirectURL()` が `.chromiumapp.org/` で終われば Chrome 用、それ以外は Firefox 用を `OAuthClients` から選ぶ。
 - `CHECK_AUTH`: アクセストークンの存在だけを判定する。有効性の確認と更新は API 利用時に行う。
 - トークンは期限5分前から更新する。更新は `refreshPromise` を共有して並行実行を1回にまとめる。
 - API が401を返したときは、GET/HEAD に限りトークン更新後に一度だけ再試行し、再び401ならログアウトする。
