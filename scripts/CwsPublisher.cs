@@ -248,6 +248,25 @@ namespace Kagayoi.Cws.__SOURCE_HASH__
             return Text(value, "name") == name && Text(value, "itemId") == itemId;
         }
 
+        // 失敗応答の error.status と error.message だけを取り出す。JSONでない・欠けている場合は空文字（従来どおり）。
+        private static string ErrorDetail(HttpResponseMessage response)
+        {
+            try
+            {
+                using (var json = JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult()))
+                {
+                    JsonElement error;
+                    if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("error", out error)) return "";
+                    var status = Text(error, "status");
+                    var message = Text(error, "message");
+                    if (message != null && message.Length > 500) message = message.Substring(0, 500);
+                    var parts = new[] { status, message }.Where(part => !string.IsNullOrEmpty(part)).ToArray();
+                    return parts.Length == 0 ? "" : ": " + string.Join(" - ", parts);
+                }
+            }
+            catch { return ""; }
+        }
+
         private static JsonElement Send(HttpClient http, string stage, HttpRequestMessage request)
         {
             using (request)
@@ -258,7 +277,7 @@ namespace Kagayoi.Cws.__SOURCE_HASH__
                 using (response)
                 {
                     if (!response.IsSuccessStatusCode)
-                        throw new InvalidOperationException(stage + " failed (HTTP " + (int)response.StatusCode + "); inspect store status before retrying.");
+                        throw new InvalidOperationException(stage + " failed (HTTP " + (int)response.StatusCode + ")" + ErrorDetail(response) + "; inspect store status before retrying.");
                     try
                     {
                         using (var json = JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult()))
