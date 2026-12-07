@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "@kagayoi/support-extension": "1.0.13",
-    "puppeteer": "^25.19.0",
+    "puppeteer": "^26.0.0",
     "sharp": "^0.35.5",
     "web-ext": "10.8.0"
   },
