@@ -23,7 +23,7 @@
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .field { display: grid; gap: 0.4rem; min-width: 0; }
 .field--full { grid-column: 1 / -1; }
-label, legend { text-align: left; font-weight: 500; font-size: 0.88rem; }
+label { text-align: left; font-weight: 500; font-size: 0.88rem; }
 .optional { color: var(--ks-muted); font-size: 0.76rem; font-weight: 400; }
 input, select, textarea, button { font: inherit; }
 input, select, textarea {
@@ -41,7 +41,7 @@ option {
 }
 textarea { min-height: 10rem; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--ks-accent) 45%, transparent);
+  outline: 2px solid var(--ks-focus-ring, color-mix(in srgb, var(--ks-accent) 45%, transparent));
   outline-offset: 2px;
 }
 .verification {
@@ -77,19 +77,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .submit, .again {
   min-height: 44px;
   padding: 0.75rem 1.25rem;
-  border: 1px solid var(--ks-accent);
+  border: 1px solid var(--ks-submit-surface, var(--ks-accent));
   border-radius: 10px;
-  background-color: var(--ks-accent);
+  background-color: var(--ks-submit-surface, var(--ks-accent));
   color: #ffffff;
   font-weight: 600;
   cursor: pointer;
 }
 .submit:disabled, .again:disabled, .resend:disabled { cursor: wait; opacity: 0.62; }
 .auth-note { margin: 0; color: var(--ks-muted); font-size: 0.8rem; }
+.environment { margin: 0.75rem 0 0; color: var(--ks-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
 .status { min-height: 1.7em; margin: 0.75rem 0 0; font-size: 0.86rem; }
 .status:empty { min-height: 0; margin: 0; }
-.status[data-kind="error"] { color: #c62828; }
-.status[data-kind="success"] { color: #19743b; }
+.status[data-kind="error"] { color: var(--ks-status-error, #c62828); }
+.status[data-kind="success"] { color: var(--ks-status-success, #19743b); }
 .success {
   padding: clamp(1.25rem, 4vw, 2rem);
   border: 1px solid var(--ks-panel-border, var(--ks-border));
@@ -114,9 +115,8 @@ strong { font-weight: 600; }
 }
 .success a { color: var(--ks-accent); }
 .success:focus { outline: none; }
-.success:focus-visible { outline: 2px solid color-mix(in srgb, var(--ks-accent) 40%, transparent); outline-offset: 2px; }
+.success:focus-visible { outline: 2px solid var(--ks-focus-ring, color-mix(in srgb, var(--ks-accent) 40%, transparent)); outline-offset: 2px; }
 .again { margin-top: 0.75rem; }
-.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 @media (max-width: 620px) {
   .grid, .verification { grid-template-columns: 1fr; }
   .field--full { grid-column: auto; }

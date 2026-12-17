@@ -203,11 +203,10 @@
      */
     render(api) {
       if (!this.isConnected || !api) return
-      const signature = JSON.stringify([
-        uiLanguage(this, api),
-        label(this, api, "contact-label", "kagayoiSupportContact", "contact"),
-        label(this, api, "rate-label", "kagayoiSupportRate", "rate"),
-      ])
+      const language = uiLanguage(this, api)
+      const contactLabel = label(this, api, "contact-label", "kagayoiSupportContact", "contact")
+      const rateLabel = label(this, api, "rate-label", "kagayoiSupportRate", "rate")
+      const signature = JSON.stringify([language, contactLabel, rateLabel])
       if (this.shadowRoot.childElementCount && signature === this.renderedSignature) return
 
       const dialog = this.popup?.dialog
@@ -227,9 +226,9 @@
       const stack = document.createElement("div")
       stack.className = "stack"
 
-      if (!this.hasAttribute("hide-contact")) stack.append(this.buildContact(api))
+      if (!this.hasAttribute("hide-contact")) stack.append(this.buildContact(api, language, contactLabel))
       if (!this.hasAttribute("hide-rate")) {
-        const rate = this.buildRate(api)
+        const rate = this.buildRate(api, rateLabel)
         if (rate) stack.append(rate)
       }
 
@@ -237,16 +236,16 @@
       if (!stack.childElementCount) this.hidden = true
     }
 
-    buildContact(api) {
+    buildContact(api, language, contactLabel) {
       const button = document.createElement("button")
       button.type = "button"
       button.className = "item contact"
       button.setAttribute("aria-haspopup", "dialog")
-      button.textContent = label(this, api, "contact-label", "kagayoiSupportContact", "contact")
+      button.textContent = contactLabel
 
       this.popup = document.createElement("kagayoi-contact-popup")
       // 内部コード（zh_CN）を BCP 47（zh-CN）へ戻して渡す。ポップアップ側の resolveLanguage が同じ言語へ戻す。
-      this.popup.setAttribute("lang", uiLanguage(this, api).replace("_", "-"))
+      this.popup.setAttribute("lang", language.replace("_", "-"))
       this.popup.setAttribute("hide-trigger", "")
       this.popup.setAttribute("product-id", this.getAttribute("product-id")?.trim() ?? "")
       const dialogTitle = this.getAttribute("dialog-title")?.trim() || button.textContent
@@ -287,7 +286,7 @@
       return wrapper
     }
 
-    buildRate(api) {
+    buildRate(api, rateLabel) {
       const href = storeUrl(this, api)
       if (!href) return null
       const link = document.createElement("a")
@@ -298,7 +297,7 @@
 
       const text = document.createElement("span")
       text.className = "rate-label"
-      text.textContent = label(this, api, "rate-label", "kagayoiSupportRate", "rate")
+      text.textContent = rateLabel
 
       link.append(text)
       return link

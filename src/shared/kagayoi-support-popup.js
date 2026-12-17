@@ -7,6 +7,9 @@
   const FORM_STYLESHEET_URL = bundledStylesheetUrl("kagayoi-support-form.css")
   const POPUP_STYLESHEET_URL = bundledStylesheetUrl("kagayoi-support-popup.css")
   const FIREFOX_OPTIONAL_CONTACT_DATA_PERMISSIONS = ["personalCommunications"]
+  // ブラウザ・OS などの環境情報。Firefox では manifest に宣言した拡張だけが送る（AMO の申告分類）。
+  const FIREFOX_TECHNICAL_DATA_PERMISSION = "technicalAndInteraction"
+  const ENVIRONMENT_TIMEOUT_MS = 1_500
   const CHANNELS = new Set(["web", "desktop", "extension", "other"])
   const STORAGE_SCOPES = new Set(["session", "local"])
   const CATEGORIES = [
@@ -42,7 +45,6 @@
       "このサイト": "this site",
       "お問い合わせ": "Contact support",
       "閉じる": "Close",
-      "お問い合わせフォーム": "Contact form",
       "{product}へのお問い合わせフォーム": "Contact form for {product}",
       "intro": "Send bug reports, questions, feature requests, or other inquiries about ",
       "introAfter": ". To verify your reply address, enter the six-digit code sent by email the first time you contact us.",
@@ -73,6 +75,7 @@
       "{email} は認証済みです。": "{email} is verified.",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "Firefox permission is required to send your inquiry information.",
       "Firefox のデータ送信許可を確認できませんでした。": "Could not check Firefox permission to send inquiry information.",
+      "送信時に次の環境情報を添付します: {environment}": "The following environment information will be attached when you send: {environment}",
       "メールアドレスを確認してください。": "Please check your email address.",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "Too many requests. Please wait a while and try again.",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "Could not send the verification email. Please try again later.",
@@ -94,7 +97,6 @@
       "このサイト": "diese Website",
       "お問い合わせ": "Support kontaktieren",
       "閉じる": "Schließen",
-      "お問い合わせフォーム": "Kontaktformular",
       "{product}へのお問い合わせフォーム": "Kontaktformular für {product}",
       "intro": "Senden Sie Fehlermeldungen, Fragen, Funktionswünsche oder andere Anliegen zu ",
       "introAfter": ". Zur Bestätigung Ihrer Antwortadresse geben Sie beim ersten Kontakt den sechsstelligen Code ein, den wir Ihnen per E-Mail senden.",
@@ -125,6 +127,7 @@
       "{email} は認証済みです。": "{email} ist bestätigt.",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "Zum Senden Ihrer Anfrage ist die Berechtigung von Firefox erforderlich.",
       "Firefox のデータ送信許可を確認できませんでした。": "Die Firefox-Berechtigung zum Senden der Anfragedaten konnte nicht geprüft werden.",
+      "送信時に次の環境情報を添付します: {environment}": "Beim Senden werden folgende Umgebungsinformationen angehängt: {environment}",
       "メールアドレスを確認してください。": "Bitte prüfen Sie Ihre E-Mail-Adresse.",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "Die Bestätigungs-E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.",
@@ -146,7 +149,6 @@
       "このサイト": "este sitio",
       "お問い合わせ": "Contactar con soporte",
       "閉じる": "Cerrar",
-      "お問い合わせフォーム": "Formulario de contacto",
       "{product}へのお問い合わせフォーム": "Formulario de contacto de {product}",
       "intro": "Envíe informes de errores, preguntas, solicitudes de funciones u otras consultas sobre ",
       "introAfter": ". Para verificar su dirección de respuesta, introduzca el código de seis dígitos que recibirá por correo electrónico la primera vez que nos contacte.",
@@ -177,6 +179,7 @@
       "{email} は認証済みです。": "{email} está verificado.",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "Se necesita el permiso de Firefox para enviar la información de su consulta.",
       "Firefox のデータ送信許可を確認できませんでした。": "No se pudo comprobar el permiso de Firefox para enviar la información de la consulta.",
+      "送信時に次の環境情報を添付します: {environment}": "Al enviar se adjuntará la siguiente información del entorno: {environment}",
       "メールアドレスを確認してください。": "Revise su dirección de correo electrónico.",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "Demasiadas solicitudes en poco tiempo. Espere un momento e inténtelo de nuevo.",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "No se pudo enviar el correo de verificación. Inténtelo de nuevo más tarde.",
@@ -198,7 +201,6 @@
       "このサイト": "ce site",
       "お問い合わせ": "Contacter le support",
       "閉じる": "Fermer",
-      "お問い合わせフォーム": "Formulaire de contact",
       "{product}へのお問い合わせフォーム": "Formulaire de contact pour {product}",
       "intro": "Envoyez des signalements de bugs, des questions, des demandes de fonctionnalités ou toute autre demande concernant ",
       "introAfter": ". Pour vérifier votre adresse de réponse, saisissez le code à six chiffres reçu par e-mail lors de votre premier contact.",
@@ -229,6 +231,7 @@
       "{email} は認証済みです。": "{email} est vérifiée.",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "L’autorisation de Firefox est nécessaire pour envoyer les informations de votre demande.",
       "Firefox のデータ送信許可を確認できませんでした。": "Impossible de vérifier l’autorisation de Firefox pour l’envoi des informations de la demande.",
+      "送信時に次の環境情報を添付します: {environment}": "Les informations d’environnement suivantes seront jointes à l’envoi : {environment}",
       "メールアドレスを確認してください。": "Veuillez vérifier votre adresse e-mail.",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "Trop de requêtes en peu de temps. Veuillez patienter un instant, puis réessayer.",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "Impossible d’envoyer l’e-mail de vérification. Veuillez réessayer plus tard.",
@@ -250,7 +253,6 @@
       "このサイト": "이 사이트",
       "お問い合わせ": "문의하기",
       "閉じる": "닫기",
-      "お問い合わせフォーム": "문의 양식",
       "{product}へのお問い合わせフォーム": "{product} 문의 양식",
       "intro": "",
       "introAfter": "에 대한 버그 신고, 질문, 기능 요청 또는 기타 문의를 보내실 수 있습니다. 회신 주소를 확인하기 위해 처음 문의하실 때는 이메일로 받은 6자리 코드를 입력해 주세요.",
@@ -281,6 +283,7 @@
       "{email} は認証済みです。": "{email}은(는) 인증되었습니다.",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "문의 정보를 보내려면 Firefox의 허용이 필요합니다.",
       "Firefox のデータ送信許可を確認できませんでした。": "Firefox의 데이터 전송 허용 여부를 확인하지 못했습니다.",
+      "送信時に次の環境情報を添付します: {environment}": "전송 시 다음 환경 정보가 첨부됩니다: {environment}",
       "メールアドレスを確認してください。": "이메일 주소를 확인해 주세요.",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "짧은 시간에 요청이 몰리고 있습니다. 잠시 후 다시 시도해 주세요.",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "확인 이메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.",
@@ -302,7 +305,6 @@
       "このサイト": "este site",
       "お問い合わせ": "Falar com o suporte",
       "閉じる": "Fechar",
-      "お問い合わせフォーム": "Formulário de contato",
       "{product}へのお問い合わせフォーム": "Formulário de contato de {product}",
       "intro": "Envie relatos de erros, dúvidas, pedidos de recursos ou outras solicitações sobre ",
       "introAfter": ". Para confirmar seu endereço de resposta, informe o código de seis dígitos enviado por e-mail no seu primeiro contato.",
@@ -333,6 +335,7 @@
       "{email} は認証済みです。": "{email} está verificado.",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "É necessária a permissão do Firefox para enviar as informações da sua solicitação.",
       "Firefox のデータ送信許可を確認できませんでした。": "Não foi possível verificar a permissão do Firefox para enviar as informações da solicitação.",
+      "送信時に次の環境情報を添付します: {environment}": "As seguintes informações do ambiente serão anexadas ao enviar: {environment}",
       "メールアドレスを確認してください。": "Verifique seu endereço de e-mail.",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "Muitas solicitações em pouco tempo. Aguarde um momento e tente novamente.",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "Não foi possível enviar o e-mail de verificação. Tente novamente mais tarde.",
@@ -354,7 +357,6 @@
       "このサイト": "本网站",
       "お問い合わせ": "联系支持",
       "閉じる": "关闭",
-      "お問い合わせフォーム": "联系表单",
       "{product}へのお問い合わせフォーム": "{product} 联系表单",
       "intro": "您可以就 ",
       "introAfter": " 提交错误报告、问题、功能需求或其他咨询。为确认您的回复邮箱，首次联系时请输入通过电子邮件收到的 6 位验证码。",
@@ -385,6 +387,7 @@
       "{email} は認証済みです。": "{email} 已通过验证。",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "发送咨询信息需要获得 Firefox 的授权。",
       "Firefox のデータ送信許可を確認できませんでした。": "无法确认 Firefox 的数据发送授权。",
+      "送信時に次の環境情報を添付します: {environment}": "发送时将附带以下环境信息：{environment}",
       "メールアドレスを確認してください。": "请检查电子邮箱地址。",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "短时间内请求过多，请稍后再试。",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "无法发送验证邮件，请稍后再试。",
@@ -406,7 +409,6 @@
       "このサイト": "本網站",
       "お問い合わせ": "聯絡支援",
       "閉じる": "關閉",
-      "お問い合わせフォーム": "聯絡表單",
       "{product}へのお問い合わせフォーム": "{product} 聯絡表單",
       "intro": "您可以就 ",
       "introAfter": " 傳送錯誤回報、問題、功能需求或其他諮詢。為確認您的回覆信箱，首次聯絡時請輸入透過電子郵件收到的 6 位數驗證碼。",
@@ -437,6 +439,7 @@
       "{email} は認証済みです。": "{email} 已通過驗證。",
       "お問い合わせ情報の送信には Firefox の許可が必要です。": "傳送諮詢資訊需要取得 Firefox 的授權。",
       "Firefox のデータ送信許可を確認できませんでした。": "無法確認 Firefox 的資料傳送授權。",
+      "送信時に次の環境情報を添付します: {environment}": "傳送時將附上以下環境資訊：{environment}",
       "メールアドレスを確認してください。": "請檢查電子郵件地址。",
       "短時間に送信が集中しています。少し時間を置いてからお試しください。": "短時間內請求過多，請稍後再試。",
       "確認メールを送信できませんでした。時間を置いてからお試しください。": "無法傳送驗證郵件，請稍後再試。",
@@ -503,6 +506,115 @@
     return text.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match)
   }
 
+  function extensionApi() {
+    const api = globalThis.browser ?? globalThis.chrome
+    return api?.runtime?.getURL ? api : null
+  }
+
+  function isFirefoxExtension(api) {
+    try {
+      return Boolean(api?.runtime?.getURL?.("")?.startsWith("moz-extension://"))
+    } catch {
+      return false
+    }
+  }
+
+  /** Firefox の manifest が technicalAndInteraction を required / optional のどちらで宣言しているか。 */
+  function firefoxTechnicalDeclaration(api) {
+    try {
+      const declared = api.runtime.getManifest?.()?.browser_specific_settings?.gecko?.data_collection_permissions ?? {}
+      if (declared.required?.includes(FIREFOX_TECHNICAL_DATA_PERMISSION)) return "required"
+      if (declared.optional?.includes(FIREFOX_TECHNICAL_DATA_PERMISSION)) return "optional"
+    } catch {}
+    return ""
+  }
+
+  function withTimeout(value) {
+    return Promise.race([
+      Promise.resolve(value),
+      new Promise((resolve) => setTimeout(() => resolve(undefined), ENVIRONMENT_TIMEOUT_MS)),
+    ])
+  }
+
+  function osLabel(platform, version) {
+    const name = String(platform ?? "").trim()
+    const detail = String(version ?? "").trim()
+    if (name === "Windows") {
+      const major = Number.parseInt(detail, 10)
+      // UA-CH の platformVersion は Windows 11 で 13 以上、Windows 10 で 1〜10。
+      const edition = major >= 13 ? "Windows 11" : major > 0 ? "Windows 10" : "Windows"
+      return detail ? `${edition} (${detail})` : edition
+    }
+    return [name, detail].filter(Boolean).join(" ")
+  }
+
+  function osFromUserAgent(ua) {
+    const windows = ua.match(/Windows NT ([\d.]+)/)
+    if (windows) return `Windows NT ${windows[1]}`
+    const android = ua.match(/Android ([\d.]+)/)
+    if (android) return `Android ${android[1]}`
+    const ios = ua.match(/(?:iPhone|iPad).*? OS ([\d_]+)/)
+    if (ios) return `iOS ${ios[1].replaceAll("_", ".")}`
+    const mac = ua.match(/Mac OS X ([\d_.]+)/)
+    if (mac) return `macOS ${mac[1].replaceAll("_", ".")}`
+    if (/CrOS/.test(ua)) return "ChromeOS"
+    if (/Linux/.test(ua)) return "Linux"
+    return ""
+  }
+
+  function browserFromUserAgent(ua) {
+    for (const [pattern, name] of [
+      [/Edg(?:e|A|iOS)?\/([\d.]+)/, "Microsoft Edge"],
+      [/OPR\/([\d.]+)/, "Opera"],
+      [/Firefox\/([\d.]+)/, "Firefox"],
+      [/Chrome\/([\d.]+)/, "Chrome"],
+      [/Version\/([\d.]+).*Safari\//, "Safari"],
+    ]) {
+      const match = ua.match(pattern)
+      if (match) return `${name} ${match[1]}`
+    }
+    return ""
+  }
+
+  /**
+   * 問い合わせへ添付する環境情報（ブラウザ名と版・OS と版・CPU アーキテクチャ）。
+   * 取れない項目は空文字。端末の識別につながる値（画面・フォント・他の拡張など）は取らない。
+   */
+  async function collectEnvironment() {
+    const environment = { browser: "", os: "", architecture: "" }
+    const ua = navigator.userAgent || ""
+    const data = navigator.userAgentData
+    if (data?.getHighEntropyValues) {
+      try {
+        const values = await withTimeout(data.getHighEntropyValues(["fullVersionList", "platformVersion", "architecture", "bitness"])) ?? {}
+        const brands = (values.fullVersionList?.length ? values.fullVersionList : data.brands) ?? []
+        const named = brands.filter(({ brand }) => brand && !/not.?a.?brand/i.test(brand))
+        const picked = named.find(({ brand }) => brand !== "Chromium") ?? named[0]
+        if (picked) environment.browser = `${picked.brand} ${picked.version}`.trim()
+        environment.os = osLabel(values.platform || data.platform, values.platformVersion)
+        if (values.architecture) {
+          environment.architecture = [values.architecture, values.bitness && `${values.bitness}-bit`].filter(Boolean).join(" ")
+        }
+      } catch {}
+    }
+    const api = extensionApi()
+    if (!environment.browser) {
+      try {
+        const info = await withTimeout(api?.runtime?.getBrowserInfo?.())
+        if (info?.name) environment.browser = `${info.name} ${info.version ?? ""}`.trim()
+      } catch {}
+    }
+    if (!environment.architecture) {
+      try {
+        const platform = await withTimeout(api?.runtime?.getPlatformInfo?.())
+        if (platform?.arch) environment.architecture = String(platform.arch)
+      } catch {}
+    }
+    environment.browser ||= browserFromUserAgent(ua)
+    environment.os ||= osFromUserAgent(ua)
+    return environment
+  }
+
   function bundledStylesheetUrl(fileName) {
     const api = typeof browser !== "undefined" ? browser : typeof chrome !== "undefined" ? chrome : null
     if (api?.runtime?.getURL) return api.runtime.getURL(`src/shared/${fileName}`)
@@ -555,6 +667,63 @@
       this.render()
       this.bindEvents()
       this.syncAuthState()
+      this.environment = null
+      this.environmentPromise = collectEnvironment()
+        .catch(() => ({ browser: "", os: "", architecture: "" }))
+        .then((environment) => {
+          this.environment = environment
+          this.renderEnvironment()
+          return environment
+        })
+    }
+
+    /**
+     * 環境情報を扱えるか。Firefox 拡張は manifest で technicalAndInteraction を宣言したときだけ表示し、
+     * 送信は required で宣言しているか、optional を利用者が許可したときだけ行う。
+     */
+    environmentAllowed(forSending = false) {
+      const api = extensionApi()
+      if (!isFirefoxExtension(api)) return true
+      const declaration = firefoxTechnicalDeclaration(api)
+      if (declaration === "required") return true
+      if (declaration !== "optional") return false
+      return forSending ? this.technicalConsent === true : this.technicalConsent !== false
+    }
+
+    /** 送信時に添付する値（属性の指定が優先）。送れない環境では属性の値だけ。 */
+    environmentPayload(forSending = true) {
+      if (!this.environmentAllowed(forSending)) {
+        return { osVersion: this.osVersion, diagnostics: this.diagnostics }
+      }
+      const environment = this.environment ?? { browser: "", os: "", architecture: "" }
+      const lines = [
+        environment.browser && `Browser: ${environment.browser}`,
+        environment.architecture && `Architecture: ${environment.architecture}`,
+      ].filter(Boolean)
+      const diagnostics = [lines.join("\n"), this.diagnostics].filter(Boolean).join("\n\n").slice(0, 20000)
+      return {
+        osVersion: (this.osVersion || environment.os || "").slice(0, 200) || null,
+        diagnostics: diagnostics || null,
+      }
+    }
+
+    /** 添付する環境情報をフォームに表示する（送る内容を利用者が送信前に確認できるように）。 */
+    renderEnvironment() {
+      const note = this.shadowRoot.querySelector(".environment")
+      if (!note) return
+      const payload = this.environment && this.environmentAllowed() ? this.environmentPayload(false) : null
+      const environment = this.environment ?? {}
+      const items = payload
+        ? [
+          environment.browser,
+          payload.osVersion,
+          environment.architecture,
+          this.appVersion && `${this.productName} ${this.appVersion}`,
+          this.locale,
+        ].filter(Boolean)
+        : []
+      note.hidden = !items.length
+      note.textContent = items.length ? this.t("送信時に次の環境情報を添付します: {environment}", { environment: items.join(" / ") }) : ""
     }
 
     // テスト用の読み取り専用公開。全言語のキー一致と言語写像の単体テストが参照する。
@@ -569,7 +738,7 @@
     render() {
       const id = this.instanceId
       replaceShadowContent(this.shadowRoot, FORM_STYLESHEET_URL, `
-        <form class="panel" novalidate aria-label="${this.t("お問い合わせフォーム")}">
+        <form class="panel" novalidate>
           <p class="intro">${this.language === "ja" ? "" : this.t("intro")}<strong class="product-name"></strong>${this.language === "ja" ? JA_INTRO_AFTER : this.t("introAfter")}</p>
           <div class="grid">
             <div class="field">
@@ -606,6 +775,7 @@
             <button class="submit" type="submit">${this.t("確認コードを送信")}</button>
             <p class="auth-note" hidden></p>
           </div>
+          <p class="environment" hidden></p>
           <p class="status" role="status" aria-live="polite"></p>
         </form>
         <section class="success" hidden tabindex="-1" aria-live="polite">
@@ -712,6 +882,8 @@
     async createTicket(accessToken, manageBusy = true) {
       const action = async () => {
         this.ticketIdempotencyKey ||= crypto.randomUUID()
+        await this.environmentPromise
+        const { osVersion, diagnostics } = this.environmentPayload()
         const result = await this.api("/api/tickets", {
           method: "POST",
           token: accessToken,
@@ -724,9 +896,9 @@
             description: this.form.elements.description.value.trim(),
             channel: this.channel,
             appVersion: this.appVersion,
-            osVersion: this.osVersion,
+            osVersion,
             locale: this.locale,
-            diagnostics: this.diagnostics,
+            diagnostics,
           },
         })
         this.ticketIdempotencyKey = ""
@@ -737,23 +909,34 @@
     }
 
     async ensureDataCollectionConsent() {
-      if (!this.hasAttribute("firefox-data-consent")) return true
-      const api = globalThis.browser ?? globalThis.chrome
-      let extensionOrigin = ""
-      try {
-        extensionOrigin = api?.runtime?.getURL?.("") || ""
-      } catch {}
-      if (!extensionOrigin.startsWith("moz-extension://")) return true
+      const api = extensionApi()
+      if (!isFirefoxExtension(api)) return true
+      const contact = this.hasAttribute("firefox-data-consent")
+      // 環境情報（technicalAndInteraction）を optional で宣言している拡張は、同じ許可画面で一緒に尋ねる。
+      const technical = firefoxTechnicalDeclaration(api) === "optional"
+      if (!contact && !technical) return true
 
       try {
         // submit / resend の user-activated handler 内で最初の非同期 API として呼ぶ。
         // 既に許可済みなら Firefox はプロンプトなしで true を返す。
         const granted = await api.permissions.request({
-          data_collection: FIREFOX_OPTIONAL_CONTACT_DATA_PERMISSIONS,
+          data_collection: [
+            ...(contact ? FIREFOX_OPTIONAL_CONTACT_DATA_PERMISSIONS : []),
+            ...(technical ? [FIREFOX_TECHNICAL_DATA_PERMISSION] : []),
+          ],
         })
-        if (granted) return true
+        if (technical) {
+          this.technicalConsent = Boolean(granted)
+          this.renderEnvironment()
+        }
+        // 環境情報だけを尋ねた場合は、拒否されても環境情報を付けずに送る。
+        if (granted || !contact) return true
         this.setStatus(this.t("お問い合わせ情報の送信には Firefox の許可が必要です。"), "error")
       } catch {
+        if (!contact) {
+          if (technical) this.technicalConsent = false
+          return true
+        }
         this.setStatus(this.t("Firefox のデータ送信許可を確認できませんでした。"), "error")
       }
       return false
@@ -1072,8 +1255,13 @@
       this.shadowRoot.querySelector(".form-host").append(this.form)
       this.trigger.addEventListener("click", () => this.open())
       this.shadowRoot.querySelector(".close").addEventListener("click", () => this.close())
+      // 内側で押して背景で離すと click の target が dialog になるので、押し始めが内側なら閉じない。
+      let pressedInside = false
+      this.dialog.addEventListener("mousedown", (event) => {
+        pressedInside = event.target !== this.dialog
+      })
       this.dialog.addEventListener("click", (event) => {
-        if (event.target === this.dialog) this.close()
+        if (event.target === this.dialog && !pressedInside) this.close()
       })
       this.dialog.addEventListener("close", () => {
         this.finishClose()
