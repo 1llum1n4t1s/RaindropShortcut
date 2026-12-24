@@ -6,7 +6,7 @@ Extension Chrome qui affiche sous forme de liste compacte les favoris que vous a
   Cliquez sur l’icône de la barre d’outils pour afficher, par ordre de titre, les favoris de la collection sélectionnée.
 
 ・Sélection de la collection (dossier)
-  Dans les paramètres, vous pouvez choisir ce qui est affiché à partir de l’arborescence des collections de Raindrop.io.
+  Depuis le titre de la liste ou dans les paramètres, vous pouvez choisir ce qui est affiché à partir de l’arborescence des collections de Raindrop.io.
   Les sous-collections sont sélectionnables quelle que soit leur profondeur, et le choix de « Toutes » affiche tous les favoris.
 
 ・Recherche incrémentielle
@@ -26,7 +26,7 @@ Extension Chrome qui affiche sous forme de liste compacte les favoris que vous a
   Chaque favori occupe une seule ligne avec sa favicon, son titre et son nom de domaine, ce qui permet de parcourir aisément même un grand nombre de favoris.
 
 ・Utilisation au clavier
-  Vous pouvez aussi sélectionner les favoris et les collections avec les touches Enter / Space.
+  Saisissez votre recherche dès l’ouverture et appuyez sur Enter pour ouvrir le premier résultat. Parcourez la liste avec ↑ / ↓ / Home / End et appuyez sur / pour revenir au champ de recherche.
 
 ・Authentification OAuth 2.0
   Vous vous connectez depuis la page d’authentification de Raindrop.io. Il n’est pas nécessaire de saisir votre mot de passe dans l’extension.
@@ -34,6 +34,7 @@ Extension Chrome qui affiche sous forme de liste compacte les favoris que vous a
 
 ・Contact
   Depuis le bas de l’écran des paramètres, vous pouvez envoyer une demande concernant cette extension. La première fois, une vérification d’identité par un code de confirmation reçu par e-mail est nécessaire.
+  La version de l’extension, la langue d’affichage, le type et la version du navigateur et du système d’exploitation ainsi que l’architecture du processeur sont joints à la demande et affichés dans le formulaire avant l’envoi.
 
 ■ Mode d’emploi
 
@@ -41,4 +42,4 @@ Extension Chrome qui affiche sous forme de liste compacte les favoris que vous a
 2. Cliquez sur l’icône de la barre d’outils, puis sur le bouton « Se connecter avec Raindrop.io »
 3. Authentifiez-vous avec votre compte Raindrop.io (la première fois uniquement)
 4. La liste des favoris s’affiche
-5. Dans les paramètres (icône ⚙), vous pouvez modifier la collection affichée, l’ouverture des liens et le thème
+5. Cliquez sur le titre de la liste pour changer la collection affichée ; dans les paramètres (icône ⚙), vous pouvez modifier l’ouverture des liens et le thème

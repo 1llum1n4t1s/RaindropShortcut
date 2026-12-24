@@ -6,7 +6,7 @@ Extensión de Chrome que muestra en una lista compacta los marcadores que guard�
   Al hacer clic en el icono de la barra de herramientas, se muestran por orden de título los marcadores de la colección seleccionada.
 
 ・Selección de colección (carpeta)
-  En los ajustes puede elegir qué mostrar desde el árbol de colecciones de Raindrop.io.
+  Desde el encabezado de la lista o en los ajustes puede elegir qué mostrar en el árbol de colecciones de Raindrop.io.
   Puede seleccionar subcolecciones sin importar su nivel de profundidad; si elige «Todas», se muestran todos los marcadores.
 
 ・Búsqueda incremental
@@ -26,7 +26,7 @@ Extensión de Chrome que muestra en una lista compacta los marcadores que guard�
   Cada marcador ocupa una línea con favicon, título y nombre de dominio, por lo que resulta fácil recorrer incluso una gran cantidad de marcadores.
 
 ・Manejo con el teclado
-  También puede seleccionar marcadores y colecciones con las teclas Enter / Space.
+  Puede escribir en cuanto se abre la ventana y pulsar Enter para abrir el primer resultado. Recorra la lista con ↑ / ↓ / Home / End y pulse / para volver al cuadro de búsqueda.
 
 ・Autenticación OAuth 2.0
   Se conecta iniciando sesión en la página de autenticación de Raindrop.io. No es necesario introducir su contraseña en la extensión.
@@ -34,6 +34,7 @@ Extensión de Chrome que muestra en una lista compacta los marcadores que guard�
 
 ・Contacto
   Desde la parte inferior de la pantalla de ajustes puede enviar una consulta sobre esta extensión. La primera vez, es necesario verificar su identidad con un código de confirmación que recibirá por correo electrónico.
+  A la consulta se adjuntan la versión de la extensión, el idioma de la interfaz, el tipo y la versión del navegador y del sistema operativo, y la arquitectura de la CPU; estos datos se muestran en el formulario antes de enviarla.
 
 ■ Cómo usarla
 
@@ -41,4 +42,4 @@ Extensión de Chrome que muestra en una lista compacta los marcadores que guard�
 2. Haga clic en el icono de la barra de herramientas y pulse el botón «Iniciar sesión con Raindrop.io»
 3. Autentíquese con su cuenta de Raindrop.io (solo la primera vez)
 4. Se muestra la lista de marcadores
-5. En los ajustes (icono ⚙) puede cambiar la colección que se muestra, cómo se abren los enlaces y el tema
+5. Haga clic en el encabezado de la lista para cambiar la colección que se muestra; en los ajustes (icono ⚙) puede cambiar cómo se abren los enlaces y el tema

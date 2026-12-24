@@ -6,7 +6,7 @@ A Chrome extension that lists the bookmarks you saved in Raindrop.io in a compac
   Click the toolbar icon to see the bookmarks of the selected collection, sorted by title.
 
 ・Collection (folder) selection
-  In the settings, choose what to show from your Raindrop.io collection tree.
+  From the list heading or in the settings, choose what to show from your Raindrop.io collection tree.
   You can select sub-collections at any depth, and choosing "All" shows all your bookmarks.
 
 ・Incremental search
@@ -26,7 +26,7 @@ A Chrome extension that lists the bookmarks you saved in Raindrop.io in a compac
   Each bookmark takes one line with its favicon, title and domain name, so even a large number of bookmarks is easy to scan.
 
 ・Keyboard operation
-  You can also select bookmarks and collections with the Enter / Space keys.
+  Start typing as soon as the popup opens and press Enter to open the first result. Move through the list with ↑ / ↓ / Home / End, and press / to return to the search box.
 
 ・OAuth 2.0 authentication
   You log in on the Raindrop.io authentication page to connect. You never enter your password in the extension.
@@ -34,6 +34,7 @@ A Chrome extension that lists the bookmarks you saved in Raindrop.io in a compac
 
 ・Contact
   From the bottom of the settings screen, you can send an inquiry about this extension. The first time, you need to verify your identity with a confirmation code sent by email.
+  The extension version, display language, browser and OS type and version, and CPU architecture are attached to the inquiry and shown in the form before you send it.
 
 ■ How to use
 
@@ -41,4 +42,4 @@ A Chrome extension that lists the bookmarks you saved in Raindrop.io in a compac
 2. Click the toolbar icon, then press the "Log in with Raindrop.io" button
 3. Authenticate with your Raindrop.io account (first time only)
 4. Your bookmark list appears
-5. In the settings (⚙ icon), you can change the collection to show, how links open and the theme
+5. Click the list heading to change the collection to show. In the settings (⚙ icon), you can change how links open and the theme

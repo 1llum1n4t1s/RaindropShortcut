@@ -6,7 +6,7 @@ Eine Chrome-Erweiterung, die Ihre in Raindrop.io gespeicherten Lesezeichen mit e
   Mit einem Klick auf das Symbol in der Symbolleiste werden die Lesezeichen der ausgewählten Sammlung nach Titel sortiert angezeigt.
 
 ・Auswahl der Sammlung (Ordner)
-  In den Einstellungen wählen Sie im Sammlungsbaum von Raindrop.io aus, was angezeigt werden soll.
+  Über die Überschrift der Liste oder in den Einstellungen wählen Sie im Sammlungsbaum von Raindrop.io aus, was angezeigt werden soll.
   Untersammlungen lassen sich unabhängig von ihrer Verschachtelungstiefe auswählen; bei „Alle“ werden alle Lesezeichen angezeigt.
 
 ・Inkrementelle Suche
@@ -26,7 +26,7 @@ Eine Chrome-Erweiterung, die Ihre in Raindrop.io gespeicherten Lesezeichen mit e
   Jedes Lesezeichen belegt eine Zeile mit Favicon, Titel und Domainname, sodass auch viele Lesezeichen übersichtlich bleiben.
 
 ・Tastaturbedienung
-  Lesezeichen und Sammlungen lassen sich auch mit den Tasten Enter / Space auswählen.
+  Nach dem Öffnen können Sie sofort lostippen und mit Enter den ersten Treffer öffnen. Mit ↑ / ↓ / Home / End bewegen Sie sich durch die Liste, mit / gelangen Sie zurück zum Suchfeld.
 
 ・OAuth-2.0-Authentifizierung
   Sie verbinden sich, indem Sie sich auf der Authentifizierungsseite von Raindrop.io anmelden. Ihr Passwort müssen Sie nicht in die Erweiterung eingeben.
@@ -34,6 +34,7 @@ Eine Chrome-Erweiterung, die Ihre in Raindrop.io gespeicherten Lesezeichen mit e
 
 ・Kontakt
   Unten in den Einstellungen können Sie eine Anfrage zu dieser Erweiterung senden. Beim ersten Mal ist eine Bestätigung Ihrer Identität mit einem per E-Mail zugesandten Bestätigungscode erforderlich.
+  Der Anfrage werden die Version der Erweiterung, die Anzeigesprache, Typ und Version von Browser und Betriebssystem sowie die CPU-Architektur beigefügt; diese Angaben werden vor dem Senden im Formular angezeigt.
 
 ■ So verwenden Sie die Erweiterung
 
@@ -41,4 +42,4 @@ Eine Chrome-Erweiterung, die Ihre in Raindrop.io gespeicherten Lesezeichen mit e
 2. Auf das Symbol in der Symbolleiste klicken und die Schaltfläche „Mit Raindrop.io anmelden“ drücken
 3. Mit Ihrem Raindrop.io-Konto authentifizieren (nur beim ersten Mal)
 4. Die Lesezeichenliste wird angezeigt
-5. In den Einstellungen (⚙-Symbol) können Sie die angezeigte Sammlung, die Öffnungsart der Links und das Design ändern
+5. Über die Überschrift der Liste wechseln Sie die angezeigte Sammlung; in den Einstellungen (⚙-Symbol) können Sie die Öffnungsart der Links und das Design ändern

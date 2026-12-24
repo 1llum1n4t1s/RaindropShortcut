@@ -6,7 +6,7 @@ Extensão do Chrome que mostra em uma lista compacta os favoritos que você salv
   Ao clicar no ícone da barra de ferramentas, os favoritos da coleção selecionada são exibidos em ordem de título.
 
 ・Seleção de coleção (pasta)
-  Nas configurações, você escolhe o que exibir a partir da árvore de coleções do Raindrop.io.
+  Pelo título da lista ou nas configurações, você escolhe o que exibir a partir da árvore de coleções do Raindrop.io.
   É possível selecionar subcoleções em qualquer nível de profundidade, e escolher "Todas" exibe todos os favoritos.
 
 ・Pesquisa incremental
@@ -26,7 +26,7 @@ Extensão do Chrome que mostra em uma lista compacta os favoritos que você salv
   Cada favorito ocupa uma linha com favicon, título e nome de domínio, o que facilita a visualização mesmo de uma grande quantidade de favoritos.
 
 ・Operação pelo teclado
-  Você também pode selecionar favoritos e coleções com as teclas Enter / Space.
+  Comece a digitar assim que a janela abrir e pressione Enter para abrir o primeiro resultado. Percorra a lista com ↑ / ↓ / Home / End e pressione / para voltar à caixa de pesquisa.
 
 ・Autenticação OAuth 2.0
   Você se conecta fazendo login na página de autenticação do Raindrop.io. Não é preciso digitar sua senha na extensão.
@@ -34,6 +34,7 @@ Extensão do Chrome que mostra em uma lista compacta os favoritos que você salv
 
 ・Contato
   Na parte inferior da tela de configurações, você pode enviar uma consulta sobre esta extensão. Na primeira vez, é necessário confirmar sua identidade com um código de confirmação enviado por e-mail.
+  A versão da extensão, o idioma de exibição, o tipo e a versão do navegador e do sistema operacional e a arquitetura da CPU são anexados à consulta e mostrados no formulário antes do envio.
 
 ■ Como usar
 
@@ -41,4 +42,4 @@ Extensão do Chrome que mostra em uma lista compacta os favoritos que você salv
 2. Clique no ícone da barra de ferramentas e, em seguida, no botão "Entrar com o Raindrop.io"
 3. Autentique-se com sua conta do Raindrop.io (somente na primeira vez)
 4. A lista de favoritos é exibida
-5. Nas configurações (ícone ⚙), você pode alterar a coleção exibida, como os links abrem e o tema
+5. Clique no título da lista para trocar a coleção exibida; nas configurações (ícone ⚙), você pode alterar como os links abrem e o tema
