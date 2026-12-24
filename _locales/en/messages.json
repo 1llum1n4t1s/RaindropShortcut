@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "No matching bookmarks"
   },
+  "mainResultCount": {
+    "message": "Bookmarks: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "Try again"
+  },
+  "searchClear": {
+    "message": "Clear search"
+  },
+  "collectionSwitch": {
+    "message": "Switch collection"
+  },
   "settingsTitle": {
     "message": "Settings"
   },

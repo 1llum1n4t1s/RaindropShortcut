@@ -12,9 +12,9 @@
 // sync-kit.mjs で逐語コピーする（改変禁止）。
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defaultWorkDir, loadConfig, loadMessages, LOCALES, SIZES, escapeHtml } from "./lib/config.mjs";
-import { CaptureSession, launchBrowser, assertWorkDir, importPuppeteer, logChrome, resolveChrome, seedChromeProfile } from "./lib/capture.mjs";
+import { CaptureSession, launchBrowser, closeBrowser, assertWorkDir } from "./lib/capture.mjs";
 import { renderPage, slideBody, tileMarqueeBody, tileSmallBody } from "./lib/compose.mjs";
 import { detectUiDefects, verifyImages } from "./lib/checks.mjs";
 
@@ -152,7 +152,7 @@ async function generate(opts) {
       }
     }
   } finally {
-    await browser.close().catch(() => {});
+    await closeBrowser(browser);
   }
 
   if (smoke) write(path.join(outDir, ".smoke"), "smoke プロファイルの代替画像です。release で作り直してください。\n");
@@ -200,7 +200,7 @@ async function sheet(opts) {
   const slideNames = new Set();
   for (const l of locales) for (const n of fs.readdirSync(path.join(imagesDir, l))) if (n.endsWith(`.${e}`)) slideNames.add(n);
   const names = [...slideNames].sort();
-  const url = (file) => new URL(`file:///${file.replace(/\\/g, "/")}`).href;
+  const url = (file) => pathToFileURL(file).href;
   const style = `body{margin:0;background:#0d1117;color:#e6edf3;font:14px "Segoe UI",sans-serif}.grid{display:grid;grid-template-columns:repeat(3,400px);gap:16px;padding:24px;justify-content:center}.cell img{display:block;width:400px;height:250px;border-radius:8px}.cell b{display:block;margin:6px 2px;font-size:13px}h1{margin:16px 24px 0;font-size:16px}`;
   const pages = [];
   for (const name of names) {
@@ -213,13 +213,9 @@ async function sheet(opts) {
     pages.push({ id: "sheet-tiles", html: `<!doctype html><meta charset="utf-8"><style>${style}.grid{display:block}.cell{margin-bottom:16px}</style><h1>tiles</h1><div class="grid">${cells}</div>` });
   }
   fs.mkdirSync(sheetDir, { recursive: true });
-  const puppeteer = await importPuppeteer();
-  // プロファイルは OS の一時フォルダー（C:）へ作らず、--work-dir（未指定は既定の work-dir。generate と同じ）に置く
-  const userDataDir = path.join(opts["work-dir"] ?? defaultWorkDir(repoRoot), `sheet-profile-${process.pid}`);
-  seedChromeProfile(userDataDir); // Windows アカウントのロック防止（lib/capture.mjs のコメント参照）
-  const choice = await resolveChrome(puppeteer);
-  const browser = await puppeteer.launch({ headless: true, userDataDir, args: process.platform === "win32" ? [] : ["--no-sandbox"], ...choice.launchOptions });
-  await logChrome(choice, browser);
+  // プロファイルは OS の一時フォルダー（C:）へ作らず、--work-dir（未指定は既定の work-dir。generate と同じ）に置く。
+  // 起動は launchBrowser に一本化し、起動前の seedChromeProfile（Windows アカウントのロック防止）を必ず通す
+  const browser = await launchBrowser({ workDir: opts["work-dir"] ?? defaultWorkDir(repoRoot), extension: false });
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 100, deviceScaleFactor: 1 }); // fullPage で内容の高さに切り詰める
@@ -231,7 +227,7 @@ async function sheet(opts) {
       console.log(`[sheet] ${path.join(sheetDir, `${sheetPage.id}.png`)}`);
     }
   } finally {
-    await browser.close().catch(() => {});
+    await closeBrowser(browser);
   }
   const index = `<!doctype html><meta charset="utf-8"><title>vitrina sheet</title><style>${style}img{max-width:100%;margin:12px 0}</style>${pages.map((p) => `<h1>${p.id}</h1><img src="${p.id}.png">`).join("")}`;
   fs.writeFileSync(path.join(sheetDir, "index.html"), index);

@@ -5,15 +5,15 @@
   <script src="../shared/ui-localizer.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap"
-  />
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
+  <!-- 画面の切替に影響されない読み上げ専用の領域。中身を後から入れるため、常に DOM に置く。 -->
+  <div id="live-status" class="visually-hidden" role="status"></div>
+  <div id="live-alert" class="visually-hidden" role="alert"></div>
+
   <!-- ログイン画面 -->
-  <div id="screen-login" class="screen">
+  <div id="screen-login" class="screen" hidden>
     <div class="login-container">
       <div class="login-mark" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="48" height="48">
@@ -38,8 +38,13 @@
   <div id="screen-main" class="screen" hidden>
     <header class="main-header">
       <div class="header-title">
-        <span class="header-marker" aria-hidden="true"></span>
-        <span id="collection-name" class="collection-name" data-i18n="collectionAll">All</span>
+        <button id="btn-collection" class="btn-collection" type="button" popovertarget="collection-popover" data-i18n-attr="title:collectionSwitch" title="Switch collection">
+          <span class="header-marker" aria-hidden="true"></span>
+          <span id="collection-name" class="collection-name" data-i18n="collectionAll">All</span>
+          <svg class="collection-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4"/>
+          </svg>
+        </button>
       </div>
       <button id="btn-settings" class="btn-icon" data-i18n-attr="title:settingsTitle;aria-label:settingsTitle" title="Settings" aria-label="Settings">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -48,13 +53,19 @@
         </svg>
       </button>
     </header>
+    <div id="collection-popover" class="collection-popover" popover role="group" data-i18n-attr="aria-label:settingsCollections" aria-label="Collections"></div>
     <div class="search-bar">
       <svg class="search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="7" cy="7" r="5"/>
         <path d="M11 11l3 3"/>
       </svg>
-      <input type="search" id="search-input" data-i18n-attr="placeholder:mainSearchPlaceholder;aria-label:mainSearchLabel" placeholder="search…" autocomplete="off" aria-label="Search bookmarks" />
-      <span class="search-kbd" aria-hidden="true">/</span>
+      <input type="search" id="search-input" data-i18n-attr="placeholder:mainSearchPlaceholder;aria-label:mainSearchLabel" placeholder="search…" autocomplete="off" aria-label="Search bookmarks" aria-keyshortcuts="/" />
+      <span id="search-kbd" class="search-kbd" aria-hidden="true">/</span>
+      <button id="btn-clear-search" class="btn-clear-search" type="button" data-i18n-attr="title:searchClear;aria-label:searchClear" title="Clear search" aria-label="Clear search" hidden>
+        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8"/>
+        </svg>
+      </button>
     </div>
     <div class="list-container">
       <ul id="bookmark-list" class="bookmark-list"></ul>
@@ -62,8 +73,11 @@
         <span class="pulse-dot" aria-hidden="true"></span>
         <span data-i18n="mainLoading">Loading</span>
       </div>
+      <div id="empty-message" class="empty-message" hidden>
+        <p id="empty-text"></p>
+        <button id="btn-retry" class="btn-secondary" type="button" data-i18n="retryButton" hidden>Try again</button>
+      </div>
     </div>
-    <div id="empty-message" class="empty-message" data-i18n="mainEmpty" hidden>No bookmarks</div>
   </div>
 
   <!-- 設定画面 -->
@@ -85,18 +99,18 @@
         </div>
       </section>
       <section class="settings-section">
-        <h3 class="section-title"><span data-i18n="settingsOpenIn">Open in</span><span class="section-rule"></span></h3>
-        <div class="segmented" role="group">
-          <button class="link-mode-btn" data-mode="newTab" data-i18n="settingsOpenNewTab">New tab</button>
-          <button class="link-mode-btn" data-mode="current" data-i18n="settingsOpenCurrentTab">Current tab</button>
+        <h3 class="section-title"><span id="label-open-in" data-i18n="settingsOpenIn">Open in</span><span class="section-rule"></span></h3>
+        <div class="segmented" role="group" aria-labelledby="label-open-in">
+          <button class="link-mode-btn" data-mode="newTab" aria-pressed="false" data-i18n="settingsOpenNewTab">New tab</button>
+          <button class="link-mode-btn" data-mode="current" aria-pressed="false" data-i18n="settingsOpenCurrentTab">Current tab</button>
         </div>
       </section>
       <section class="settings-section">
-        <h3 class="section-title"><span data-i18n="settingsTheme">Theme</span><span class="section-rule"></span></h3>
-        <div class="segmented" role="group">
-          <button class="theme-btn selected" data-theme="auto" data-i18n="themeAuto">Auto</button>
-          <button class="theme-btn" data-theme="light" data-i18n="themeLight">Light</button>
-          <button class="theme-btn" data-theme="dark" data-i18n="themeDark">Dark</button>
+        <h3 class="section-title"><span id="label-theme" data-i18n="settingsTheme">Theme</span><span class="section-rule"></span></h3>
+        <div class="segmented" role="group" aria-labelledby="label-theme">
+          <button class="theme-btn selected" data-theme="auto" aria-pressed="true" data-i18n="themeAuto">Auto</button>
+          <button class="theme-btn" data-theme="light" aria-pressed="false" data-i18n="themeLight">Light</button>
+          <button class="theme-btn" data-theme="dark" aria-pressed="false" data-i18n="themeDark">Dark</button>
         </div>
       </section>
       <section class="settings-section settings-foot">

@@ -15,6 +15,7 @@
 //    ことがあった。ccTLD（www.google.co.jp 等）は通る。遷移後に URL と fixture 目印の両方を必ず検査する。
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { collectTextElements, overflowOf } from "./cdp.mjs";
 import { compactMessages, readJson, toLangTag } from "./config.mjs";
 import { detectFontMismatches, detectUiDefects } from "./checks.mjs";
@@ -128,7 +129,9 @@ export async function logChrome(choice, browser) {
   console.log(`[vitrina] Chrome: ${choice.kind}${choice.path ? ` ${choice.path}` : ""}${version ? ` (${version})` : ""}`);
 }
 
-/** ブラウザを起動する。extension=false は smoke（実拡張を読まない）。 */
+const profileDirs = new WeakMap();
+
+/** ブラウザを起動する。extension=false は smoke（実拡張を読まない）。作ったプロファイルは closeBrowser で消す。 */
 export async function launchBrowser({ workDir, extension }) {
   assertWorkDir(workDir);
   fs.mkdirSync(workDir, { recursive: true });
@@ -139,8 +142,18 @@ export async function launchBrowser({ workDir, extension }) {
   if (process.platform !== "win32") args.push("--no-sandbox");
   const choice = await resolveChrome(puppeteer);
   const browser = await puppeteer.launch({ headless: true, pipe: true, enableExtensions: !!extension, userDataDir, args, ...choice.launchOptions });
+  profileDirs.set(browser, userDataDir);
   await logChrome(choice, browser);
   return browser;
+}
+
+/** launchBrowser で起動したブラウザを閉じ、そのとき作ったプロファイルだけを消す（失敗は無視）。 */
+export async function closeBrowser(browser) {
+  await browser.close().catch(() => {});
+  const userDataDir = profileDirs.get(browser);
+  if (!userDataDir) return;
+  profileDirs.delete(browser);
+  try { fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 消せなくても続ける */ }
 }
 
 export class CaptureSession {
@@ -159,7 +172,9 @@ export class CaptureSession {
   }
 
   async init() {
-    this.extensionId = await this.browser.installExtension(this.cfg.extensionDir);
+    // puppeteer 26 以降は Extension オブジェクト、それより前は ID の文字列を返す
+    const installed = await this.browser.installExtension(this.cfg.extensionDir);
+    this.extensionId = typeof installed === "string" ? installed : installed.id;
     if (this.hasServiceWorker) await this.getWorker();
     const stepsFile = path.join(this.cfg.repoRoot, "webstore", "store-assets.steps.mjs");
     if (fs.existsSync(stepsFile)) this.steps = (await import(pathToUrl(stepsFile))).default ?? {};
@@ -330,7 +345,7 @@ async function resolveIgnoreTexts(page, specs) {
   return [...specs, ...fromSelectors];
 }
 
-const pathToUrl = (file) => new URL(`file:///${file.replace(/\\/g, "/")}`).href;
+const pathToUrl = (file) => pathToFileURL(file).href;
 
 /** フォント読み込みと描画の安定待ち。 */
 async function settle(page, ms) {

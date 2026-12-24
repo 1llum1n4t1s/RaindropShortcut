@@ -29,15 +29,15 @@
   // 組み込みラベル（9言語）。キーは contact-form.js の resolveLanguage() が返す内部コードと同じ。
   // 解決順は 属性 → 拡張の _locales → ここ、のまま変えない（_locales のキー名も kagayoiSupportContact / Rate）。
   const LABELS = {
-    ja: { contact: "お問い合わせ", rate: "評価をお願いします" },
-    en: { contact: "Contact support", rate: "Rate this extension" },
-    de: { contact: "Support kontaktieren", rate: "Erweiterung bewerten" },
-    es: { contact: "Contactar con soporte", rate: "Valorar la extensión" },
-    fr: { contact: "Contacter le support", rate: "Évaluer l'extension" },
-    ko: { contact: "문의하기", rate: "평가하기" },
-    pt_BR: { contact: "Falar com o suporte", rate: "Avaliar a extensão" },
-    zh_CN: { contact: "联系支持", rate: "为扩展评分" },
-    zh_TW: { contact: "聯絡支援", rate: "為擴充功能評分" },
+    ja: { contact: "お問い合わせ", rate: "評価をお願いします", store: "ストア" },
+    en: { contact: "Contact support", rate: "Rate this extension", store: "Store" },
+    de: { contact: "Support kontaktieren", rate: "Erweiterung bewerten", store: "Store" },
+    es: { contact: "Contactar con soporte", rate: "Valorar la extensión", store: "Tienda" },
+    fr: { contact: "Contacter le support", rate: "Évaluer l'extension", store: "Boutique" },
+    ko: { contact: "문의하기", rate: "평가하기", store: "스토어" },
+    pt_BR: { contact: "Falar com o suporte", rate: "Avaliar a extensão", store: "Loja" },
+    zh_CN: { contact: "联系支持", rate: "为扩展评分", store: "商店" },
+    zh_TW: { contact: "聯絡支援", rate: "為擴充功能評分", store: "商店" },
   }
   const STYLESHEET_URL = bundledStylesheetUrl("kagayoi-support-footer.css")
 
@@ -228,7 +228,7 @@
 
       if (!this.hasAttribute("hide-contact")) stack.append(this.buildContact(api, language, contactLabel))
       if (!this.hasAttribute("hide-rate")) {
-        const rate = this.buildRate(api, rateLabel)
+        const rate = this.buildRate(api, rateLabel, LABELS[language].store)
         if (rate) stack.append(rate)
       }
 
@@ -286,7 +286,7 @@
       return wrapper
     }
 
-    buildRate(api, rateLabel) {
+    buildRate(api, rateLabel, storeHint) {
       const href = storeUrl(this, api)
       if (!href) return null
       const link = document.createElement("a")
@@ -299,7 +299,15 @@
       text.className = "rate-label"
       text.textContent = rateLabel
 
-      link.append(text)
+      // ラベルは拡張の訳で差し替わるため、ストアが開くことは別の要素で示す。矢印は読み上げない。
+      const store = document.createElement("span")
+      store.className = "rate-store"
+      const arrow = document.createElement("span")
+      arrow.setAttribute("aria-hidden", "true")
+      arrow.textContent = " ↗"
+      store.append(storeHint, arrow)
+
+      link.append(text, store)
       return link
     }
 

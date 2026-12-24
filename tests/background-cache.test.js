@@ -42,6 +42,7 @@ function createHarness({
   if (bookmarksCache !== undefined) storage.bookmarksCache = bookmarksCache;
   const alarms = new Map();
   const fetchCalls = [];
+  const timers = [];
 
   const onMessage = createEvent();
   const onInstalled = createEvent();
@@ -56,6 +57,7 @@ function createHarness({
       onMessage,
       onInstalled,
       onStartup,
+      getPlatformInfo: async () => ({}),
     },
     identity: {
       getRedirectURL: () => "https://test.chromiumapp.org/",
@@ -110,6 +112,10 @@ function createHarness({
     // 共通 i18n モジュールの代わり (文言の選択は別テストの対象外)。fallback の英語をそのまま返す。
     Localizer: { ready: Promise.resolve(), ensureFresh: async () => {}, t: (_key, _subs, fallback) => fallback },
     console,
+    setTimeout: (run, ms) => {
+      timers.push(ms);
+      setImmediate(run);
+    },
     crypto: webcrypto,
     fetch: async (url, options) => {
       if (fetchHandler) return fetchHandler(url, options);
@@ -133,6 +139,7 @@ function createHarness({
     alarms,
     fetchCalls,
     storage,
+    timers,
     run(expression) {
       return vm.runInContext(expression, context);
     },
@@ -242,6 +249,172 @@ test("取得中に選択が変わった場合は古いコレクションをキ�
   await refresh;
 
   assert.equal(harness.storage.bookmarksCache, undefined);
+});
+
+test("取得中の追加でページの境目がずれても、同じブックマークを1件にまとめる", async () => {
+  const item = (id) => ({ _id: id, title: `T${id}`, link: "https://a.example", domain: "a.example" });
+  const harness = createHarness({
+    pages: async (page) => ({ count: 51, items: page === 0 ? [item(3), item(2)] : [item(2), item(1)] }),
+  });
+
+  const result = await harness.run("refreshBookmarksCache(42)");
+
+  assert.deepEqual(Array.from(result.items, (entry) => entry._id), [1, 2, 3]);
+});
+
+test("取得中の追加で末尾が次のページへ押し出されても、取り残さない", async () => {
+  const item = (id) => ({ _id: id, title: `T${id}`, link: "https://a.example", domain: "a.example" });
+  const harness = createHarness({
+    pages: async (page) => [
+      { count: 100, items: [item(3)] },
+      { count: 101, items: [item(2)] },
+      { count: 101, items: [item(1)] },
+    ][page],
+  });
+
+  const result = await harness.run("refreshBookmarksCache(42)");
+
+  assert.deepEqual(harness.fetchCalls, [0, 1, 2]);
+  assert.deepEqual(Array.from(result.items, (entry) => entry._id), [1, 2, 3]);
+});
+
+for (const [name, resetHeader, expected] of [
+  ["解除時刻まで待つ", () => String(Math.ceil(Date.now() / 1000) + 30), (total) => total > 28_000 && total <= 31_000],
+  ["解除時刻が分からなければ60秒待つ", () => null, (total) => total === 60_000],
+]) {
+  test(`レート制限に当たったページを取り直す (${name})`, async () => {
+    let requestCount = 0;
+    const harness = createHarness({
+      fetchHandler: async () => {
+        requestCount += 1;
+        if (requestCount === 1) return { ok: false, status: 429, headers: { get: resetHeader } };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ count: 1, items: [{ _id: 1, title: "A", link: "https://a.example", domain: "a.example" }] }),
+        };
+      },
+    });
+
+    const result = await harness.run("refreshBookmarksCache(42)");
+
+    assert.equal(result.items.length, 1);
+    const total = harness.timers.reduce((sum, ms) => sum + ms, 0);
+    assert.ok(expected(total), `待ち時間: ${total}`);
+    assert.ok(harness.timers.every((ms) => ms <= 20_000));
+  });
+}
+
+test("端末の時計が進んでいても、2回目は窓の長さだけ待って取り直す", async () => {
+  let requestCount = 0;
+  const harness = createHarness({
+    fetchHandler: async () => {
+      requestCount += 1;
+      return requestCount <= 2
+        ? { ok: false, status: 429, headers: { get: () => String(Math.floor(Date.now() / 1000) - 5) } }
+        : { ok: true, status: 200, json: async () => ({ count: 0, items: [] }) };
+    },
+  });
+
+  const result = await harness.run("refreshBookmarksCache(42)");
+
+  assert.equal(result.error, undefined);
+  assert.equal(harness.timers.reduce((sum, ms) => sum + ms, 0), 61_000);
+});
+
+test("コレクション一覧もレート制限が解けるのを待って取り直す", async () => {
+  let requestCount = 0;
+  const harness = createHarness({
+    fetchHandler: async () => {
+      requestCount += 1;
+      return requestCount <= 2
+        ? { ok: false, status: 429, headers: { get: () => null } }
+        : { ok: true, status: 200, json: async () => ({ items: [] }) };
+    },
+  });
+
+  const result = await harness.run("fetchCollections()");
+
+  assert.equal(result.collections.length, 0);
+  assert.equal(requestCount, 4);
+});
+
+test("取得中や待機中に選択が変わったら、残りのページを取らない", async () => {
+  const paged = createHarness({
+    pages: async (page) => {
+      if (page === 1) paged.storage.selectedCollection = { _id: 99, title: "新" };
+      return { count: 1000, items: [] };
+    },
+  });
+  assert.equal((await paged.run("refreshBookmarksCache(42)")).error, "superseded");
+  assert.deepEqual(paged.fetchCalls, [0, 1, 2, 3, 4, 5, 6]);
+
+  let requestCount = 0;
+  const waiting = createHarness({
+    fetchHandler: async () => {
+      requestCount += 1;
+      waiting.storage.selectedCollection = { _id: 99, title: "新" };
+      return { ok: false, status: 429, headers: { get: () => null } };
+    },
+  });
+  assert.equal((await waiting.run("refreshBookmarksCache(42)")).error, "superseded");
+  assert.equal(requestCount, 1);
+});
+
+test("打ち切りの途中で元のコレクションへ選び直したら、取り直して一覧を返す", async () => {
+  let releaseSlowPage;
+  const slowPage = new Promise((resolve) => { releaseSlowPage = resolve; });
+  let limited = true;
+  const harness = createHarness({
+    fetchHandler: async (url) => {
+      const page = new URL(url).searchParams.get("page");
+      if (page === "1" && limited) {
+        limited = false;
+        harness.storage.selectedCollection = { _id: 99, title: "新" };
+        return { ok: false, status: 429, headers: { get: () => null } };
+      }
+      if (page === "2") await slowPage;
+      return { ok: true, status: 200, json: async () => ({ count: 150, items: [{ _id: Number(page), title: page, link: "", domain: "" }] }) };
+    },
+  });
+
+  const first = harness.run("refreshBookmarksCache(42)");
+  while (harness.timers.length < 3) await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  harness.storage.selectedCollection = { _id: 42, title: "対象" };
+  const second = harness.run("refreshBookmarksCache(42)");
+  releaseSlowPage();
+
+  assert.equal((await first).items?.length, 3);
+  assert.equal((await second).items?.length, 3);
+});
+
+test("待機中に認証が失効したら、選択の変更ではなく認証切れとして返す", async () => {
+  const harness = createHarness({
+    fetchHandler: async (url) => {
+      const page = new URL(url).searchParams.get("page");
+      if (page === "0") return { ok: true, status: 200, json: async () => ({ count: 150, items: [] }) };
+      if (page === "1") return { ok: false, status: 429, headers: { get: () => null } };
+      return { ok: false, status: page === "2" ? 401 : 400, json: async () => ({}) };
+    },
+  });
+
+  assert.equal((await harness.run("refreshBookmarksCache(42)")).error, "unauthorized");
+});
+
+test("レート制限が続くときは、待ち続けずエラーを返す", async () => {
+  let requestCount = 0;
+  const harness = createHarness({
+    fetchHandler: async () => {
+      requestCount += 1;
+      return { ok: false, status: 429, headers: { get: () => null } };
+    },
+  });
+
+  const result = await harness.run("refreshBookmarksCache(42)");
+
+  assert.equal(result.error, "API error: 429");
+  assert.equal(requestCount, 3);
 });
 
 test("容量上限でキャッシュできなくても取得結果は popup へ返す", async () => {

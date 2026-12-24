@@ -10,12 +10,6 @@ const SHOT_RE = /^screenshot-(0[1-5])\.(png|jpg)$/;
 /** ひらがな・カタカナ（ja 以外の UI に混ざれば「Localizer を通らず日本語が残った」疑い）。 */
 const KANA = /[ぁ-ゖァ-ヺ]/;
 
-function dimsOf(file, ext) {
-  const buffer = fs.readFileSync(file);
-  if (ext === "jpg") return { ...inspectJpeg(buffer), buffer, format: "jpeg" };
-  return { ...inspectPng(buffer), buffer, format: "png" };
-}
-
 /**
  * 画像ディレクトリを検査する。
  * 返値: { ok, errors[], warnings[], summary }
@@ -76,8 +70,9 @@ export function verifyImages({ imagesDir, locales = LOCALES, format = "png24" })
         continue;
       }
       shots.push(m[1]);
-      checkOne(path.join(dir, name), `${locale}/${name}`, SIZES.slide, ext, errors);
-      const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, name))).digest("hex");
+      const buffer = checkOne(path.join(dir, name), `${locale}/${name}`, SIZES.slide, ext, errors);
+      if (!buffer) continue; // 読めないファイルは checkOne が報告済み
+      const hash = crypto.createHash("sha256").update(buffer).digest("hex");
       const bySlide = hashesBySlide.get(m[1]) ?? new Map();
       bySlide.set(hash, [...(bySlide.get(hash) ?? []), locale]);
       hashesBySlide.set(m[1], bySlide);
@@ -100,19 +95,23 @@ export function verifyImages({ imagesDir, locales = LOCALES, format = "png24" })
   return { ok: errors.length === 0, errors, warnings, summary };
 }
 
+/** 画像 1 枚を検査し、読めた内容を返す（読めなければ undefined）。 */
 function checkOne(file, label, size, ext, errors) {
+  let buffer;
   let info;
   try {
-    info = dimsOf(file, ext);
+    buffer = fs.readFileSync(file);
+    info = ext === "jpg" ? inspectJpeg(buffer) : inspectPng(buffer);
   } catch (error) {
     errors.push(`${label}: 読み取り不可（${error.message}）`);
-    return;
+    return buffer;
   }
   if (info.width !== size.width || info.height !== size.height) errors.push(`${label}: 寸法 ${info.width}x${info.height}（期待 ${size.width}x${size.height}）`);
-  if (info.format === "png") {
+  if (ext === "png") {
     if (info.colorType !== 2 || info.bitDepth !== 8) errors.push(`${label}: カラータイプ ${info.colorType}/ビット深度 ${info.bitDepth}（24bit RGB=2/8 が必要。アルファ有りは不可）`);
     if (info.hasTransparencyChunk) errors.push(`${label}: tRNS（透過）チャンクがあります`);
   }
+  return buffer;
 }
 
 const CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;

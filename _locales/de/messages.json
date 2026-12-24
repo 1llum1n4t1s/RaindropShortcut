@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "Keine passenden Lesezeichen"
   },
+  "mainResultCount": {
+    "message": "Lesezeichen: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "Erneut versuchen"
+  },
+  "searchClear": {
+    "message": "Suche löschen"
+  },
+  "collectionSwitch": {
+    "message": "Sammlung wechseln"
+  },
   "settingsTitle": {
     "message": "Einstellungen"
   },

@@ -1,7 +1,7 @@
 // Chrome (Service Worker) では importScripts でロード、Firefox (event page) では
 // manifest.json の background.scripts に列挙して先にロード済みなので skip する。
 if (typeof importScripts === "function") {
-importScripts("/src/shared/ui-localizer.js");
+  importScripts("/src/shared/ui-localizer.js");
   importScripts("/src/lib/actions.js");
 }
 
@@ -14,6 +14,9 @@ const OAuthConfig = Object.freeze({
   TOKEN_URL: "https://raindrop.io/oauth/access_token",
   REFRESH_THRESHOLD_MS: 5 * 60 * 1000,
   FETCH_TIMEOUT_MS: 15_000,
+  // Raindrop.io の上限は 1 分あたり 120 リクエスト。
+  RATE_LIMIT_WINDOW_MS: 60_000,
+  RATE_LIMIT_MAX_WAITS: 2,
 });
 
 // Chrome と Firefox では chrome.identity.getRedirectURL() の戻り値ドメインが異なり
@@ -137,23 +140,22 @@ async function getValidToken(expectedGeneration = sessionGeneration) {
 
 /**
  * refresh 失敗を network 障害 vs トークン失効で分けて返す。
- * 地下鉄で一時的に圈外→強制ログイン画面という誤作動を防ぐ。
- */
-/**
+ * 地下鉄で一時的に圏外→強制ログイン画面という誤作動を防ぐ。
  * @param {string} refreshToken
  * @param {number} generation
  * @returns {Promise<{ token: string | null, networkError?: boolean }>}
  */
 async function refreshAccessToken(refreshToken, generation) {
   try {
+    const { CLIENT_ID, CLIENT_SECRET } = getOAuthClient();
     const res = await fetchWithTimeout(OAuthConfig.TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         grant_type: "refresh_token",
         refresh_token: refreshToken,
-        client_id: getOAuthClient().CLIENT_ID,
-        client_secret: getOAuthClient().CLIENT_SECRET,
+        client_id: CLIENT_ID,
+        client_secret: CLIENT_SECRET,
       }),
     });
 
@@ -191,10 +193,7 @@ async function saveTokens(
     if (generation !== sessionGeneration) return;
 
     if (clearUserData) {
-      await chrome.storage.local.remove([
-        StorageKeys.SELECTED_COLLECTION,
-        StorageKeys.BOOKMARKS_CACHE,
-      ]);
+      await chrome.storage.local.remove([...UserDataStorageKeys]);
       if (generation !== sessionGeneration) return;
     }
 
@@ -221,8 +220,7 @@ async function clearTokens(expectedGeneration = sessionGeneration) {
   await queueStorageMutation(() =>
     chrome.storage.local.remove([
       ...TokenStorageKeys,
-      StorageKeys.SELECTED_COLLECTION,
-      StorageKeys.BOOKMARKS_CACHE,
+      ...UserDataStorageKeys,
     ]),
   );
   return true;
@@ -321,16 +319,48 @@ async function handleLogin() {
 // ========== API レイヤー ==========
 
 /**
+ * レート制限が解けるまでの時間。X-RateLimit-Reset は epoch 秒で、無ければ窓の長さだけ待つ。
+ * @param {string | null} resetHeader
+ */
+function rateLimitDelay(resetHeader, now = Date.now()) {
+  const delay = Number(resetHeader) * 1000 - now;
+  return resetHeader && Number.isFinite(delay)
+    ? Math.min(Math.max(delay, 1_000), OAuthConfig.RATE_LIMIT_WINDOW_MS)
+    : OAuthConfig.RATE_LIMIT_WINDOW_MS;
+}
+
+/** 待つ間に background が 30 秒の無活動で止められないよう、拡張 API を挟みながら待つ。 */
+async function waitKeepingAlive(ms) {
+  for (let rest = ms; rest > 0; rest -= 20_000) {
+    await new Promise((resolve) => setTimeout(resolve, Math.min(rest, 20_000)));
+    await chrome.runtime.getPlatformInfo();
+  }
+}
+
+/**
+ * レート制限に当たったら、解けるのを待って取り直す apiFetch。
+ * 端末の時計が進んでいると解除時刻より早く取り直すので、2回目は時計に頼らず窓の長さだけ待つ。
+ * @param {() => Promise<boolean>} [isStillNeeded] 待った後も結果が要るか
+ */
+async function apiFetchWithinLimit(path, expectedGeneration, isStillNeeded) {
+  let result = await apiFetch(path, expectedGeneration);
+  for (let i = 0; result.retryAfterMs && i < OAuthConfig.RATE_LIMIT_MAX_WAITS; i++) {
+    await waitKeepingAlive(i === 0 ? result.retryAfterMs : OAuthConfig.RATE_LIMIT_WINDOW_MS);
+    // セッションが終わっていれば、次の apiFetch が unauthorized を返す。
+    if (isStillNeeded && !(await isStillNeeded()) && expectedGeneration === sessionGeneration) {
+      return { error: "superseded" };
+    }
+    result = await apiFetch(path, expectedGeneration);
+  }
+  return result;
+}
+
+/**
+ * 認証付きの GET。
  * @param {string} path
- * @param {any} [opts]
  * @param {number} [expectedGeneration]
  */
-async function apiFetch(
-  path,
-  opts = {},
-  expectedGeneration = sessionGeneration,
-) {
-  const requestOptions = { headers: {}, method: "GET", ...opts };
+async function apiFetch(path, expectedGeneration = sessionGeneration) {
   const auth = await getValidToken(expectedGeneration);
   const { token, networkError } = auth;
   if (!token) {
@@ -339,11 +369,7 @@ async function apiFetch(
 
   const fetchAuthorized = (accessToken) =>
     fetchWithTimeout(`${OAuthConfig.BASE_URL}${path}`, {
-      ...requestOptions,
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        ...requestOptions.headers,
-      },
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
 
   let res;
@@ -354,10 +380,7 @@ async function apiFetch(
   }
 
   if (res.status === 401) {
-    const method = String(requestOptions.method || "GET").toUpperCase();
-    const canRetry = method === "GET" || method === "HEAD";
-
-    if (canRetry && auth.generation === sessionGeneration) {
+    if (auth.generation === sessionGeneration) {
       const data = await getTokens();
       if (auth.generation !== sessionGeneration) {
         return { error: "unauthorized" };
@@ -389,7 +412,10 @@ async function apiFetch(
   }
 
   if (!res.ok) {
-    return { error: `API error: ${res.status}` };
+    const error = `API error: ${res.status}`;
+    return res.status === 429
+      ? { error, retryAfterMs: rateLimitDelay(res.headers.get("X-RateLimit-Reset")) }
+      : { error };
   }
 
   const json = await res.json();
@@ -402,8 +428,8 @@ async function apiFetch(
 async function fetchCollections() {
   const generation = sessionGeneration;
   const [rootRes, childRes] = await Promise.all([
-    apiFetch("/rest/v1/collections", {}, generation),
-    apiFetch("/rest/v1/collections/childrens", {}, generation),
+    apiFetchWithinLimit("/rest/v1/collections", generation),
+    apiFetchWithinLimit("/rest/v1/collections/childrens", generation),
   ]);
 
   if (rootRes.error || childRes.error) {
@@ -454,10 +480,10 @@ async function fetchBookmarks(
   expectedGeneration = sessionGeneration,
 ) {
   const id = collectionId || 0;
-  const res = await apiFetch(
+  const res = await apiFetchWithinLimit(
     `/rest/v1/raindrops/${id}?perpage=${SharedConfig.PER_PAGE}&page=${page}&sort=-created`,
-    {},
     expectedGeneration,
+    () => isSelectedCollection(id),
   );
 
   if (res.error) return res;
@@ -484,15 +510,21 @@ async function fetchAllBookmarks(
   const first = await fetchBookmarks(collectionId, 0, expectedGeneration);
   if (first.error) return first;
 
-  const items = first.items || [];
-  const totalCount = typeof first.count === "number" ? first.count : items.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / SharedConfig.PER_PAGE));
+  // 取得中に追加があるとページの境目がずれ、同じブックマークが隣のページにも現れる。
+  const byId = new Map(first.items.map((item) => [item._id, item]));
+  // 追加で末尾が次のページへ押し出されることもあるので、ページ数は後の応答の件数でも広げる。
+  let totalPages = 1;
+  const widenTo = (count) => {
+    totalPages = Math.max(totalPages, Math.ceil((count ?? 0) / SharedConfig.PER_PAGE));
+  };
+  widenTo(first.count);
 
-  for (
-    let start = 1;
-    start < totalPages;
-    start += SharedConfig.BOOKMARKS_FETCH_CONCURRENCY
-  ) {
+  let start = 1;
+  while (start < totalPages) {
+    // 別のコレクションへ切り替わったら、残りを取り続けて通信回数の上限を使い切らない。
+    if (!(await isSelectedCollection(collectionId)) && expectedGeneration === sessionGeneration) {
+      return { error: "superseded" };
+    }
     const end = Math.min(
       start + SharedConfig.BOOKMARKS_FETCH_CONCURRENCY,
       totalPages,
@@ -505,11 +537,13 @@ async function fetchAllBookmarks(
     const results = await Promise.all(pages);
     for (const result of results) {
       if (result.error) return result;
-      for (const item of result.items || []) items.push(item);
+      widenTo(result.count);
+      for (const item of result.items) byId.set(item._id, item);
     }
+    start = end;
   }
 
-  items.sort((a, b) => collator.compare(a.title, b.title));
+  const items = [...byId.values()].sort((a, b) => collator.compare(a.title, b.title));
   return { items };
 }
 
@@ -520,6 +554,11 @@ const cacheRefreshPromises = new Map();
 
 function getSelectedCollectionId(selectedCollection) {
   return selectedCollection?._id || 0;
+}
+
+async function isSelectedCollection(collectionId) {
+  const stored = await chrome.storage.local.get(StorageKeys.SELECTED_COLLECTION);
+  return getSelectedCollectionId(stored[StorageKeys.SELECTED_COLLECTION]) === (collectionId || 0);
 }
 
 /**
@@ -540,21 +579,22 @@ function refreshBookmarksCache(
   if (inFlight) return inFlight;
 
   const refresh = (async () => {
-    const result = await fetchAllBookmarks(id, expectedGeneration);
+    // 打ち切りが決まった後に選び直されると、この取得に相乗りした要求が残る。選択中なら取り直す。
+    let result;
+    do {
+      result = await fetchAllBookmarks(id, expectedGeneration);
+      if (expectedGeneration !== sessionGeneration) {
+        return { error: "unauthorized" };
+      }
+    } while (result.error === "superseded" && (await isSelectedCollection(id)));
     if (result.error) return result;
+
+    const isSelected = await isSelectedCollection(id);
     if (expectedGeneration !== sessionGeneration) {
       return { error: "unauthorized" };
     }
 
-    const stored = await chrome.storage.local.get(StorageKeys.SELECTED_COLLECTION);
-    if (expectedGeneration !== sessionGeneration) {
-      return { error: "unauthorized" };
-    }
-    const currentId = getSelectedCollectionId(
-      stored[StorageKeys.SELECTED_COLLECTION],
-    );
-
-    if (currentId === id) {
+    if (isSelected) {
       try {
         await queueStorageMutation(async () => {
           if (expectedGeneration !== sessionGeneration) return;

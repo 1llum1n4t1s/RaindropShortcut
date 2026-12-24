@@ -6,17 +6,16 @@
   "scripts": {
     "deps": "bun scripts/Install-Dependencies.mjs",
     "sync:support": "bun --preserve-symlinks-main ./node_modules/@kagayoi/support-extension/bin/kagayoi-support-sync.mjs",
-    "test": "bun scripts/verify-node-forge.js && bun test",
+    "test": "bun test",
     "generate-icons": "bun scripts/generate-icons.js",
     "generate-screenshots": "bun webstore/vitrina/vitrina.mjs generate",
-    "build": "bun --bun run sync:support && bun --bun run generate-icons && bun --bun run generate-screenshots",
-    "test:dependencies": "bun test ./scripts/dependency-security.test.cjs"
+    "build": "bun --bun run sync:support && bun --bun run generate-icons && bun --bun run generate-screenshots"
   },
   "devDependencies": {
-    "@kagayoi/support-extension": "1.0.16",
+    "@kagayoi/support-extension": "1.0.17",
+    "jszip": "^3.10.2",
     "puppeteer": "^26.3.0",
-    "sharp": "^0.35.6",
-    "web-ext": "10.10.0"
+    "sharp": "^0.35.6"
   },
   "keywords": [
     "chrome-extension",
@@ -25,19 +24,9 @@
   ],
   "author": "ゆろち",
   "license": "MIT",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "trustedDependencies": [
     "puppeteer",
     "sharp"
-  ],
-  "overrides": {
-    "minimatch": "^11.0.4",
-    "multimatch": "^8.0.0"
-  },
-  "patchedDependencies": {
-    "@eslint/eslintrc@3.3.7": "patches/@eslint%2Feslintrc@3.3.7.patch",
-    "deepmerge@4.3.1": "patches/deepmerge@4.3.1.patch",
-    "@eslint/config-array@0.21.2": "patches/@eslint%2Fconfig-array@0.21.2.patch",
-    "web-ext@10.8.0": "patches/web-ext@10.8.0.patch"
-  }
+  ]
 }

@@ -1,6 +1,5 @@
 :host {
   --kgs-gap: 8px;
-  --kgs-radius: 10px;
   --kgs-surface: rgba(128, 128, 128, 0.10);
   --kgs-surface-hover: rgba(128, 128, 128, 0.18);
   --kgs-border: rgba(128, 128, 128, 0.32);
@@ -11,26 +10,32 @@
 :host([hidden]) { display: none !important; }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-.stack { display: grid; gap: var(--kgs-gap); }
+/* 並びと高さは利用側が --kgs-direction / --kgs-button-height / --kgs-button-padding で指定できる。
+   :host で既定値を宣言すると祖先からの指定が届かないので、var() の第2引数に置く。 */
+.stack { display: flex; flex-direction: var(--kgs-direction, column); gap: var(--kgs-gap); }
 .item {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: var(--kgs-button-height, 40px);
+  padding: var(--kgs-button-padding, 8px 12px);
   border: 1px solid var(--kgs-border);
-  border-radius: var(--kgs-radius);
+  border-radius: var(--kgs-radius, 10px);
   background: var(--kgs-surface);
   color: inherit;
   font: inherit;
+  font-size: var(--kgs-font-size, 1em);
   font-weight: 600;
   line-height: 1.4;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
+/* 評価の依頼は問い合わせより控えめな副次ボタンにし、ストアが開くことを添える。 */
+.rate { background: transparent; font-weight: 400; }
+.rate-store { font-size: 0.85em; white-space: nowrap; }
 .item:hover { background: var(--kgs-surface-hover); }
 .item:active { transform: translateY(1px); }
 .item:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

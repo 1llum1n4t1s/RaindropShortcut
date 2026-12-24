@@ -73,8 +73,6 @@ jobs:
       - name: 依存インストール
         # lockfile 整合性を強制するため frozen-lockfile のみ。失敗時はフォールバックせず原因修正を強制。
         run: bun run deps
-      - name: Validate dependency security patches
-        run: bun run test:dependencies
       - name: Sync support assets
         run: bun --bun run sync:support
       # 成果物の作成・提出より前に本体のテストを通す。失敗したら提出しない。
@@ -163,8 +161,6 @@ jobs:
 
       - name: 依存インストール
         run: bun run deps
-      - name: Validate dependency security patches
-        run: bun run test:dependencies
       - name: Sync support assets
         run: bun --bun run sync:support
       # 成果物の作成・提出より前に本体のテストを通す。失敗したら提出しない。

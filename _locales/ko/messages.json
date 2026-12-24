@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "일치하는 북마크가 없습니다"
   },
+  "mainResultCount": {
+    "message": "북마크 $COUNT$개",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "다시 시도"
+  },
+  "searchClear": {
+    "message": "검색어 지우기"
+  },
+  "collectionSwitch": {
+    "message": "컬렉션 전환"
+  },
   "settingsTitle": {
     "message": "설정"
   },

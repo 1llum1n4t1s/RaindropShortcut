@@ -16,7 +16,7 @@ bun --bun run test           # node:test 互換テスト
 
 - **Chrome を起動するスクリプトはシード必須**: 起動前に user-data-dir の `Local State` へ `{"password_manager":{"os_password_blank":false,"os_password_last_changed":"9223372036854775000"}}` を書く（書かないと並列起動で Windows アカウントがロックされる）。`scripts/chrome-profile-seed.mjs` の `createSeededProfile()` / `seedChromeProfile()` を使い、userDataDir 未指定の起動は作らない。
 - `src/lib/actions.js` は従来スクリプト形式（グローバル定数を `Object.freeze`）を保ち、ES module 化しない。
-- OAuth 認証情報は `src/background/background.js` の `OAuthConfig` に集約し、popup に出さない。API 呼び出しは全て background 経由。
+- OAuth 認証情報は `src/background/background.js` の `OAuthClients` に集約し、popup に出さない。API 呼び出しは全て background 経由。
 - `src/shared/ui-localizer.js`、Kagayoi サポート同梱物、`webstore/vitrina/` は逐語コピーなので編集しない。
 - `manifest.json` の `key` は残す（配布物からは `scripts/stage-extension.js` が除去）。
 - 公開は `main` の commit に付けた軽量タグ `v<X.Y.Z>` を `git push origin v<X.Y.Z>` で push して起動する（`git push --tags` 禁止）。版更新は `/vava` で `manifest.json`・`package.json` を同期し、`bun install --lockfile-only` で `bun.lock` を整合させる。

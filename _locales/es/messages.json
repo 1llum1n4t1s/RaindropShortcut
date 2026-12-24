@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "No hay marcadores coincidentes"
   },
+  "mainResultCount": {
+    "message": "Marcadores: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "Reintentar"
+  },
+  "searchClear": {
+    "message": "Borrar búsqueda"
+  },
+  "collectionSwitch": {
+    "message": "Cambiar de colección"
+  },
   "settingsTitle": {
     "message": "Ajustes"
   },

@@ -3,12 +3,9 @@
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs/promises");
-const { createRequire } = require("node:module");
 const path = require("node:path");
+const JSZip = require("jszip");
 
-// 配布経路と同じ web-ext が利用する ZIP 実装を使う。
-const webExtRequire = createRequire(require.resolve("web-ext"));
-const JSZip = webExtRequire("jszip");
 const root = path.resolve(__dirname, "..");
 
 async function verifyExtensionPackage(archivePath, browser, expectedVersion) {

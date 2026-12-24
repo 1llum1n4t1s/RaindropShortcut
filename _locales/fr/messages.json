@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "Aucun favori correspondant"
   },
+  "mainResultCount": {
+    "message": "Favoris : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "Réessayer"
+  },
+  "searchClear": {
+    "message": "Effacer la recherche"
+  },
+  "collectionSwitch": {
+    "message": "Changer de collection"
+  },
   "settingsTitle": {
     "message": "Paramètres"
   },

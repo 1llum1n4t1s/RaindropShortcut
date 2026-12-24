@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "一致するブックマークがありません"
   },
+  "mainResultCount": {
+    "message": "ブックマーク $COUNT$ 件",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "再試行"
+  },
+  "searchClear": {
+    "message": "検索を消去"
+  },
+  "collectionSwitch": {
+    "message": "コレクションを切り替え"
+  },
   "settingsTitle": {
     "message": "設定"
   },

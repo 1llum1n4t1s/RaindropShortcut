@@ -100,7 +100,7 @@ body {
 .steps .cards { display: flex; gap: 24px; flex: none; height: 360px; }
 .steps .card { flex: 1; padding: 32px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .steps .num {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums; /* 書体は本文と同じ（別の等幅書体は書体検査で不合格になる） */
   font-size: 20px; font-weight: 500; line-height: 1; color: var(--secondary);
   padding-bottom: 16px; margin-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .12);
 }

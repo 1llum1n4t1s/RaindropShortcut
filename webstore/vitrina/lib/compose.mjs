@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SIZES, escapeHtml, fontFamilyCss, hexToHue, isAllowedFont, resolveText, toLangTag } from "./config.mjs";
+import { escapeHtml,fontFamilyCss, hexToHue, isAllowedFont, resolveText, toLangTag } from "./config.mjs";
 import { collectTextElements } from "./cdp.mjs";
 import { toRgb24 } from "./png.mjs";
 
@@ -171,5 +171,3 @@ export async function renderPage(page, { body, locale, cfg, size, notes = [], fo
   }
   return { png, report: { ok: problems.length === 0, problems, notes, sizes: fit.sizes, level: fit.level } };
 }
-
-export { SIZES };

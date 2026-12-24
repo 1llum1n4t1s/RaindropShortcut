@@ -6,22 +6,6 @@ import zlib from "node:zlib";
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** CRC32（PNG チャンク用）。表は初回に作る。 */
-let crcTable = null;
-function crc32(buffer) {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      crcTable[n] = c >>> 0;
-    }
-  }
-  let crc = 0xffffffff;
-  for (let i = 0; i < buffer.length; i++) crc = crcTable[(crc ^ buffer[i]) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
 /** チャンクを列挙する。署名が不正なら例外。 */
 export function readChunks(buffer) {
   if (buffer.length < 33 || !buffer.subarray(0, 8).equals(SIGNATURE)) throw new Error("PNG ではありません");
@@ -58,7 +42,7 @@ function makeChunk(type, data) {
   const length = Buffer.alloc(4);
   length.writeUInt32BE(data.length, 0);
   const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(typeAndData), 0);
+  crc.writeUInt32BE(zlib.crc32(typeAndData), 0);
   return Buffer.concat([length, typeAndData, crc]);
 }
 

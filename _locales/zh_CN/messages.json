@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "没有匹配的书签"
   },
+  "mainResultCount": {
+    "message": "$COUNT$ 个书签",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "重试"
+  },
+  "searchClear": {
+    "message": "清除搜索"
+  },
+  "collectionSwitch": {
+    "message": "切换收藏夹"
+  },
   "settingsTitle": {
     "message": "设置"
   },

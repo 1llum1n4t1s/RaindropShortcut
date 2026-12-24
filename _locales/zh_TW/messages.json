@@ -52,6 +52,23 @@
   "mainNoMatch": {
     "message": "沒有符合的書籤"
   },
+  "mainResultCount": {
+    "message": "$COUNT$ 個書籤",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "retryButton": {
+    "message": "重試"
+  },
+  "searchClear": {
+    "message": "清除搜尋"
+  },
+  "collectionSwitch": {
+    "message": "切換收藏集"
+  },
   "settingsTitle": {
     "message": "設定"
   },

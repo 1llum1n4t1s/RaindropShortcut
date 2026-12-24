@@ -1,7 +1,7 @@
 # セットアップとパッケージ作成
 
 1. Raindrop.io 開発者コンソール（https://app.raindrop.io/settings/integrations）でアプリを作り、`chrome.identity.getRedirectURL()` の値をリダイレクト URI に登録する。
-2. `src/background/background.js` の `OAuthConfig` に `CLIENT_ID` / `CLIENT_SECRET` を設定する。
+2. `src/background/background.js` の `OAuthClients`（Chrome と Firefox の2組）に `CLIENT_ID` / `CLIENT_SECRET` を設定する。
 3. `bun run deps && bun --bun run build` でアイコンとストア画像を生成する。
 4. Chrome は `chrome://extensions` の開発者モードで読み込む。Firefox は `docs/agents/cross-browser.md` の手順で `firefox-build/` を構築して読み込む。
 

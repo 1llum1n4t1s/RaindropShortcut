@@ -2,7 +2,7 @@
 
 ## 目的
 
-Raindrop.io の保存済みブックマークを、ツールバーからコレクション単位で表示・検索する Manifest V3 拡張機能（Chrome / Firefox 128 以降）。編集やサーバー側検索は行わず、閲覧とリンク起動に絞る。利用方法は [README.md](README.md)、開発・配布手順は [AGENTS.md](AGENTS.md) を参照する。
+Raindrop.io の保存済みブックマークを、ツールバーからコレクション単位で表示・検索する Manifest V3 拡張機能（Chrome 114 以降 / Firefox 128 以降）。編集やサーバー側検索は行わず、閲覧とリンク起動に絞る。利用方法は [README.md](README.md)、開発・配布手順は [AGENTS.md](AGENTS.md) を参照する。
 
 ## 構成要素と責務
 
@@ -22,7 +22,6 @@ Raindrop.io の保存済みブックマークを、ツールバーからコレ�
 - お問い合わせ部品と外部通信の境界: [docs/design/support-contact.md](docs/design/support-contact.md)。
 - Chrome / Firefox の manifest 差分と配布物の配置: [docs/design/browser-packaging.md](docs/design/browser-packaging.md)。
 - 提出物の検証と AMO / CWS への提出: [docs/design/release-verification.md](docs/design/release-verification.md)。
-- 開発依存 node-forge の修正確認: [docs/design/dev-dependency-security.md](docs/design/dev-dependency-security.md)。
 
 ## 全体の不変条件
 

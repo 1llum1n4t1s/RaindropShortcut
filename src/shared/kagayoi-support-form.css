@@ -9,6 +9,7 @@
   color-scheme: var(--kgs-color-scheme, inherit);
   color: var(--ks-text);
   font: inherit;
+  font-size: var(--kgs-font-size, 1em);
   line-height: 1.7;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -19,19 +20,19 @@
   border-radius: var(--ks-panel-radius, 16px);
   background-color: var(--ks-surface);
 }
-.intro { margin: 0 0 1.25rem; color: var(--ks-muted); font-size: 0.9rem; }
+.intro { margin: 0 0 1.25rem; color: var(--ks-muted); font-size: calc(var(--kgs-font-size, 1rem) * 0.9); }
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .field { display: grid; gap: 0.4rem; min-width: 0; }
 .field--full { grid-column: 1 / -1; }
-label { text-align: left; font-weight: 500; font-size: 0.88rem; }
-.optional { color: var(--ks-muted); font-size: 0.76rem; font-weight: 400; }
+label { text-align: left; font-weight: 500; font-size: calc(var(--kgs-font-size, 1rem) * 0.88); }
+.optional { color: var(--ks-muted); font-size: calc(var(--kgs-font-size, 1rem) * 0.76); font-weight: 400; }
 input, select, textarea, button { font: inherit; }
 input, select, textarea {
   width: 100%;
   min-height: 44px;
   padding: 0.75rem;
   border: 1px solid var(--ks-border);
-  border-radius: 8px;
+  border-radius: var(--kgs-radius, 8px);
   background-color: var(--ks-surface);
   color: var(--ks-text);
 }
@@ -41,7 +42,7 @@ option {
 }
 textarea { min-height: 10rem; resize: vertical; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
-  outline: 2px solid var(--ks-focus-ring, color-mix(in srgb, var(--ks-accent) 45%, transparent));
+  outline: 2px solid var(--ks-focus-ring, var(--ks-accent));
   outline-offset: 2px;
 }
 .verification {
@@ -52,7 +53,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   gap: 0.75rem;
   padding: 1rem;
   border: 1px solid var(--ks-border);
-  border-radius: 12px;
+  border-radius: var(--kgs-radius, 12px);
   background-color: var(--ks-surface-soft);
 }
 .verification input {
@@ -62,7 +63,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.12em;
 }
-.verification p { align-self: center; margin: 0; color: var(--ks-muted); font-size: 0.82rem; }
+.verification p { align-self: center; margin: 0; color: var(--ks-muted); font-size: calc(var(--kgs-font-size, 1rem) * 0.82); }
 .resend {
   justify-self: start;
   padding: 0;
@@ -78,16 +79,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   min-height: 44px;
   padding: 0.75rem 1.25rem;
   border: 1px solid var(--ks-submit-surface, var(--ks-accent));
-  border-radius: 10px;
+  border-radius: var(--kgs-radius, 10px);
   background-color: var(--ks-submit-surface, var(--ks-accent));
-  color: #ffffff;
+  color: var(--ks-on-accent, var(--kgs-on-accent, #ffffff));
   font-weight: 600;
   cursor: pointer;
 }
+/* 文字色の指定が無ければ、地の相対輝度(y)で白か黒を選ぶ。白が 4.5:1 に届く地は白のまま。 */
+@supports (color: color(from red xyz-d65 x y z)) {
+  .submit, .again {
+    --ks-auto-on-accent: color(from var(--ks-submit-surface, var(--ks-accent)) xyz-d65
+      calc(0.9505 * clamp(0, (0.1833 - y) * 100000, 1))
+      clamp(0, (0.1833 - y) * 100000, 1)
+      calc(1.089 * clamp(0, (0.1833 - y) * 100000, 1)) / 1);
+    color: var(--ks-on-accent, var(--kgs-on-accent, var(--ks-auto-on-accent)));
+  }
+}
 .submit:disabled, .again:disabled, .resend:disabled { cursor: wait; opacity: 0.62; }
-.auth-note { margin: 0; color: var(--ks-muted); font-size: 0.8rem; }
-.environment { margin: 0.75rem 0 0; color: var(--ks-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
-.status { min-height: 1.7em; margin: 0.75rem 0 0; font-size: 0.86rem; }
+.auth-note { margin: 0; color: var(--ks-muted); font-size: calc(var(--kgs-font-size, 1rem) * 0.8); }
+.environment { margin: 0.75rem 0 0; color: var(--ks-muted); font-size: calc(var(--kgs-font-size, 1rem) * 0.78); overflow-wrap: anywhere; }
+.status { min-height: 1.7em; margin: 0.75rem 0 0; font-size: calc(var(--kgs-font-size, 1rem) * 0.86); }
 .status:empty { min-height: 0; margin: 0; }
 .status[data-kind="error"] { color: var(--ks-status-error, #c62828); }
 .status[data-kind="success"] { color: var(--ks-status-success, #19743b); }
@@ -99,14 +110,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   text-align: center;
 }
 strong { font-weight: 600; }
-.success h2 { margin: 0 0 0.5rem; font-size: 1.35rem; font-weight: 600; }
+.success h2 { margin: 0 0 0.5rem; font-size: calc(var(--kgs-font-size, 1rem) * 1.35); font-weight: 600; }
 .success p { margin: 0.45rem 0; color: var(--ks-muted); }
 .reference {
   display: inline-block;
   padding: 4px 8px;
   border: 1px dashed var(--ks-border);
   border-radius: 4px;
-  font-size: 0.8125rem;
+  font-size: calc(var(--kgs-font-size, 1rem) * 0.8125);
   color: var(--ks-text) !important;
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   font-variant-numeric: tabular-nums;
@@ -115,7 +126,7 @@ strong { font-weight: 600; }
 }
 .success a { color: var(--ks-accent); }
 .success:focus { outline: none; }
-.success:focus-visible { outline: 2px solid var(--ks-focus-ring, color-mix(in srgb, var(--ks-accent) 40%, transparent)); outline-offset: 2px; }
+.success:focus-visible { outline: 2px solid var(--ks-focus-ring, var(--ks-accent)); outline-offset: 2px; }
 .again { margin-top: 0.75rem; }
 @media (max-width: 620px) {
   .grid, .verification { grid-template-columns: 1fr; }

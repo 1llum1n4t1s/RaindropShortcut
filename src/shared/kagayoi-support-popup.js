@@ -3,6 +3,9 @@
 
   const DEFAULT_API_BASE = "https://support.kagayoi.com"
   const SESSION_KEY = "kagayoi-support-session"
+  // 入力中の下書き。メールの確認コードを見に離れるとポップアップが閉じるため、拡張の storage.session にだけ残す。
+  const DRAFT_KEY_PREFIX = "kagayoi-support-draft:"
+  const CODE_TTL_MS = 10 * 60 * 1000
   const API_TIMEOUT_MS = 15_000
   const FORM_STYLESHEET_URL = bundledStylesheetUrl("kagayoi-support-form.css")
   const POPUP_STYLESHEET_URL = bundledStylesheetUrl("kagayoi-support-popup.css")
@@ -511,6 +514,27 @@
     return api?.runtime?.getURL ? api : null
   }
 
+  /**
+   * 下書きの置き場はメモリ上の storage.session だけ（ディスクに残る storage.local・localStorage は使わない）。
+   * Web ページ、storage 権限の無い拡張、未対応のブラウザでは null で、下書きを扱わないだけになる。
+   */
+  function draftStorage() {
+    try {
+      return (globalThis.browser ?? globalThis.chrome)?.storage?.session ?? null
+    } catch {
+      return null
+    }
+  }
+
+  /** 下書きは補助機能なので、失敗は利用者へ出さない。呼び出し順を保つため、API は同期的に呼び始める。 */
+  async function draftCall(method, argument) {
+    try {
+      return await draftStorage()?.[method](argument)
+    } catch {
+      return undefined
+    }
+  }
+
   function isFirefoxExtension(api) {
     try {
       return Boolean(api?.runtime?.getURL?.("")?.startsWith("moz-extension://"))
@@ -646,7 +670,11 @@
       this.attachShadow({ mode: "open" })
       this.instanceId = `kagayoi-support-${++instanceCount}`
       this.codeRequestedFor = ""
+      this.codeRequestedAt = 0
       this.ticketIdempotencyKey = ""
+      this.keyFromDraft = false
+      this.keyContent = ""
+      this.draftTouched = false
       this.busy = false
     }
 
@@ -667,6 +695,7 @@
       this.render()
       this.bindEvents()
       this.syncAuthState()
+      void this.restoreDraft()
       this.environment = null
       this.environmentPromise = collectEnvironment()
         .catch(() => ({ browser: "", os: "", architecture: "" }))
@@ -813,6 +842,116 @@
       })
       this.resend.addEventListener("click", () => void this.requestCode())
       this.shadowRoot.querySelector(".again").addEventListener("click", () => this.resetForm())
+      // form で受けるので、入力欄側のリスナー（メール変更で認証段階を戻す）の後に保存される。
+      this.form.addEventListener("input", (event) => this.handleEdit(event))
+      this.form.addEventListener("change", (event) => this.handleEdit(event))
+    }
+
+    handleEdit(event) {
+      this.draftTouched = true
+      // 下書きから戻した冪等キーは、内容を直したら使わない（直した内容が以前の受付に置き換わるのを防ぐ）。
+      if (this.keyFromDraft && event.target !== this.code) {
+        this.ticketIdempotencyKey = ""
+        this.keyFromDraft = false
+      }
+      this.saveDraft()
+    }
+
+    draftKey() {
+      return `${DRAFT_KEY_PREFIX}${this.productId}`
+    }
+
+    draftText() {
+      const { customerName, subject, description } = this.form.elements
+      return {
+        customerName: customerName.value,
+        email: this.email.value,
+        subject: subject.value,
+        description: description.value,
+      }
+    }
+
+    /** 冪等キーで送った内容と、いまの入力が同じかを比べるための値。 */
+    ticketContent() {
+      return JSON.stringify([this.draftText(), this.form.elements.category.value])
+    }
+
+    /** 確認コードと認証トークンは保存しない。本文などがすべて空なら下書きを消す。 */
+    saveDraft() {
+      // 成功表示中は保存しない。フォーカスが移るときの change で、送信済みの内容が書き戻るため。
+      if (!this.productId || this.form.hidden || !draftStorage()) return
+      const text = this.draftText()
+      if (!Object.values(text).some(Boolean)) {
+        this.removeDraft()
+        return
+      }
+      void draftCall("set", {
+        [this.draftKey()]: {
+          ...text,
+          category: this.form.elements.category.value,
+          account: this.readSession()?.email ?? "",
+          codeRequestedFor: this.codeRequestedFor,
+          codeRequestedAt: this.codeRequestedAt,
+          // 直した内容に古いキーを残すと、開き直して送ったときに以前の受付が返る。
+          idempotencyKey: this.ticketContent() === this.keyContent ? this.ticketIdempotencyKey : "",
+        },
+      })
+    }
+
+    removeDraft() {
+      void draftCall("remove", this.draftKey())
+    }
+
+    async restoreDraft() {
+      if (!this.productId) return
+      const key = this.draftKey()
+      const draft = (await draftCall("get", key))?.[key]
+      // 読み込みを待つ間に利用者が入力し始めていたら、その値を優先する。
+      if (!draft || this.draftTouched) return
+
+      const string = (value) => typeof value === "string" ? value : ""
+      const email = string(draft.email).trim().toLowerCase()
+      const account = this.readSession()?.email
+      // 保存後に別のアカウントで認証されていたら、前の利用者の下書きは戻さずに消す。
+      if (account && account !== draft.account && account !== email) {
+        this.removeDraft()
+        return
+      }
+
+      const { customerName, category, subject, description } = this.form.elements
+      customerName.value = string(draft.customerName)
+      this.email.value = string(draft.email)
+      if (CATEGORIES.some(([value]) => value === draft.category)) category.value = draft.category
+      subject.value = string(draft.subject)
+      description.value = string(draft.description)
+      this.ticketIdempotencyKey = string(draft.idempotencyKey)
+      this.keyFromDraft = Boolean(this.ticketIdempotencyKey)
+      this.keyContent = this.ticketContent()
+
+      const resumable = email && draft.codeRequestedFor === email && !this.sessionForCurrentEmail()
+        && Date.now() - draft.codeRequestedAt < CODE_TTL_MS
+      if (!resumable) {
+        this.syncAuthState()
+        return
+      }
+      this.showVerification(email, draft.codeRequestedAt)
+      if (this.shadowRoot.activeElement === this.email) this.code.focus()
+    }
+
+    showVerification(email, requestedAt) {
+      this.codeRequestedFor = email
+      this.codeRequestedAt = requestedAt
+      this.verification.hidden = false
+      this.code.required = true
+      this.submit.textContent = this.t("認証して問い合わせを送信")
+      this.setStatus(this.t("{email} へ確認コードを送りました。", { email }), "success")
+    }
+
+    /** ダイアログを開いた直後のフォーカス先。認証の途中なら確認コード欄。 */
+    focusInitialField() {
+      const awaitingCode = !this.verification?.hidden && !this.sessionForCurrentEmail()
+      const target = awaitingCode ? this.code : this.email
+      target?.focus()
     }
 
     async handleSubmit() {
@@ -857,12 +996,9 @@
       const email = this.normalizedEmail()
       await this.runBusy(async () => {
         const data = await this.api("/api/auth/request", { method: "POST", body: { email } })
-        this.codeRequestedFor = email
-        this.verification.hidden = false
-        this.code.required = true
+        this.showVerification(email, Date.now())
         if (data.devCode && /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(this.apiBase)) this.code.value = data.devCode
-        this.submit.textContent = this.t("認証して問い合わせを送信")
-        this.setStatus(this.t("{email} へ確認コードを送りました。", { email }), "success")
+        this.saveDraft()
         this.code.focus()
       })
     }
@@ -875,14 +1011,21 @@
           body: { email, code: this.code.value.trim() },
         })
         this.storeSession(session)
+        // 使い終えたコードは再利用できない。起票だけ失敗しても認証済みの表示へ移れるようにする。
+        this.resetVerification()
         await this.createTicket(session.accessToken, false)
       })
     }
 
     async createTicket(accessToken, manageBusy = true) {
       const action = async () => {
-        this.ticketIdempotencyKey ||= crypto.randomUUID()
         await this.environmentPromise
+        if (!this.ticketIdempotencyKey) {
+          this.ticketIdempotencyKey = crypto.randomUUID()
+          this.keyContent = this.ticketContent()
+        }
+        // 応答前にポップアップが閉じても、開き直した再送信が二重の起票にならないようキーも残す。
+        this.saveDraft()
         const { osVersion, diagnostics } = this.environmentPayload()
         const result = await this.api("/api/tickets", {
           method: "POST",
@@ -976,8 +1119,15 @@
         await action()
       } catch (error) {
         if (error.status === 401) {
-          this.clearSession()
-          this.resetVerification()
+          if (error.message === "invalid code" && this.codeRequestedFor) {
+            // 打ち間違いは同じコードの入力し直しで済むので、コード欄を残す。
+            this.code.focus()
+            this.code.select()
+          } else {
+            this.clearSession()
+            this.resetVerification()
+            this.saveDraft()
+          }
         }
         this.setStatus(this.errorLabel(error), "error")
       } finally {
@@ -989,6 +1139,7 @@
     }
 
     showSuccess(reference) {
+      this.removeDraft()
       this.shadowRoot.querySelector(".reference").textContent = reference
       this.form.hidden = true
       this.success.hidden = false
@@ -1015,6 +1166,7 @@
 
     resetVerification() {
       this.codeRequestedFor = ""
+      this.codeRequestedAt = 0
       this.code.setCustomValidity("")
       this.code.value = ""
       this.code.required = false
@@ -1133,40 +1285,11 @@
       left: Number.isFinite(window.scrollX) ? window.scrollX : 0,
       top: Number.isFinite(window.scrollY) ? window.scrollY : 0,
     }
-    documentScrollRestore = [
-      rememberInlineStyles(root, [
-        "overflow",
-        "width",
-        "min-width",
-        "max-width",
-        "height",
-        "min-height",
-        "max-height",
-        "scrollbar-width",
-        "scrollbar-color",
-      ]),
-      rememberInlineStyles(body, [
-        "overflow",
-        "position",
-        "top",
-        "right",
-        "left",
-        "width",
-        "min-width",
-        "max-width",
-        "height",
-        "min-height",
-        "max-height",
-        "scrollbar-width",
-        "scrollbar-color",
-      ]),
-    ]
-
     // Chrome の action popup は documentElement.scrollHeight が上限 (600px) を超えると、
     // overflow:hidden でもブラウザ側の外スクロールバーを強制する。現在の viewport 寸法へ
     // レイアウト自体を固定し、body を通常フローから外すことで dialog の1本だけにする。
     // fixed body の幅解決は Chromium のビルド差があるため、左右位置だけでなく pixel 幅も固定する。
-    applyLockedStyles(root, {
+    const rootStyles = {
       overflow: "hidden",
       width: lockedWidth,
       "min-width": lockedWidth,
@@ -1176,8 +1299,8 @@
       "max-height": lockedHeight,
       "scrollbar-width": "none",
       "scrollbar-color": "transparent transparent",
-    })
-    applyLockedStyles(body, {
+    }
+    const bodyStyles = {
       overflow: "hidden",
       position: "fixed",
       top: "0",
@@ -1191,7 +1314,13 @@
       "max-height": lockedHeight,
       "scrollbar-width": "none",
       "scrollbar-color": "transparent transparent",
-    })
+    }
+    documentScrollRestore = [
+      rememberInlineStyles(root, Object.keys(rootStyles)),
+      rememberInlineStyles(body, Object.keys(bodyStyles)),
+    ]
+    applyLockedStyles(root, rootStyles)
+    applyLockedStyles(body, bodyStyles)
   }
 
   function unlockDocumentScroll() {
@@ -1288,7 +1417,7 @@
         this.releaseDocumentScrollLock()
         throw error
       }
-      queueMicrotask(() => this.form?.shadowRoot?.querySelector('input[name="email"]')?.focus())
+      queueMicrotask(() => this.form?.focusInitialField?.())
     }
 
     close() {

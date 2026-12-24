@@ -5,6 +5,14 @@ Localizer.applyDocumentLang();
 
 // ========== ヘルパー ==========
 
+/** Web フォントの取得で最初の描画を待たせないよう、HTML ではなくここから読み込む。 */
+function loadWebFonts() {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap";
+  document.head.append(link);
+}
+
 function debounce(fn, ms) {
   let id;
   return (...args) => {
@@ -31,6 +39,7 @@ function isBookmarksCacheFresh(cache, now = Date.now()) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  loadWebFonts();
   // 保存済みの UI 言語を読み込み、HTML の静的文言を置換して言語切替を組み立てる。
   await Localizer.ready;
   await Localizer.ensureFresh();
@@ -45,6 +54,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     linkOpenMode: null,
     collections: [],
     searchQuery: "",
+    // 一覧を取得できなかったときの文言。解消するまで「ブックマークがありません」と区別する。
+    errorText: null,
   };
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => document.querySelectorAll(sel);
@@ -63,10 +74,18 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const collectionName = $("#collection-name");
   const btnSettings = $("#btn-settings");
+  const btnCollection = $("#btn-collection");
+  const collectionPopover = $("#collection-popover");
   const searchInput = $("#search-input");
+  const searchKbd = $("#search-kbd");
+  const btnClearSearch = $("#btn-clear-search");
   const listContainer = $(".list-container");
   const bookmarkList = $("#bookmark-list");
   const emptyMessage = $("#empty-message");
+  const emptyText = $("#empty-text");
+  const btnRetry = $("#btn-retry");
+  const liveStatus = $("#live-status");
+  const liveAlert = $("#live-alert");
   const loadingIndicator = $("#loading-indicator");
 
   const btnBack = $("#btn-back");
@@ -75,9 +94,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   const linkModeBtns = $$(".link-mode-btn");
   const btnLogout = $("#btn-logout");
 
+  // ========== 読み上げ ==========
+
+  /** 同じ文言が続いても変化として読み上げられるよう、末尾の空白を付け外しする。 */
+  function announce(region, message) {
+    region.textContent = region.textContent === message ? message + " " : message;
+  }
+
+  function announceResults(count) {
+    announce(liveStatus, count === 0
+      ? emptyText.textContent
+      : t("mainResultCount", `Bookmarks: ${count}`, [String(count)]));
+  }
+
   // ========== 画面遷移 ==========
 
+  function closeCollectionPopover() {
+    if (collectionPopover.matches(":popover-open")) collectionPopover.hidePopover();
+  }
+
   function showScreen(name) {
+    closeCollectionPopover();
     screenLogin.hidden = name !== Screens.LOGIN;
     screenMain.hidden = name !== Screens.MAIN;
     screenSettings.hidden = name !== Screens.SETTINGS;
@@ -91,14 +128,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.documentElement.classList.add("dark");
     }
     themeBtns.forEach((btn) => {
-      btn.classList.toggle("selected", btn.dataset.theme === mode);
+      const selected = btn.dataset.theme === mode;
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
     });
   }
 
   function applyLinkOpenMode(mode) {
     state.linkOpenMode = mode;
     linkModeBtns.forEach((btn) => {
-      btn.classList.toggle("selected", btn.dataset.mode === mode);
+      const selected = btn.dataset.mode === mode;
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
     });
   }
 
@@ -106,20 +147,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const bookmarkItems = new WeakMap();
 
-  function createBookmarkItem(item, index = 0, animate = true) {
+  function createBookmarkItem(item) {
     const li = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "bookmark-item";
+    button.tabIndex = -1;
     button.title = item.title;
-    // 先頭 ~30 件のみスタッガード・フェードイン。31 件目以降は no-anim で即表示
-    // (--i 未設定だと既定値 0 の delay で全件が一斉アニメーションしてしまうため)
-    if (animate && index < 30) {
-      button.style.setProperty("--i", String(index));
-    } else {
-      button.classList.add("no-anim");
-    }
-
     const favicon = document.createElement("img");
     favicon.className = "bookmark-favicon";
     favicon.src = `https://www.google.com/s2/favicons?sz=${SharedConfig.FAVICON_SIZE}&domain=${encodeURIComponent(item.domain)}`;
@@ -142,8 +176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return li;
   }
 
-  bookmarkList.addEventListener("click", (event) => {
-    const button = event.target.closest(".bookmark-item");
+  function openBookmark(button) {
     const item = bookmarkItems.get(button);
     if (!item) return;
     if (state.linkOpenMode === LinkOpenMode.CURRENT) {
@@ -152,29 +185,69 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else {
       chrome.tabs.create({ url: item.link });
     }
+  }
+
+  bookmarkList.addEventListener("click", (event) => {
+    openBookmark(event.target.closest(".bookmark-item"));
   });
 
-  function renderBookmarks(items, animate = false) {
-    bookmarkList.innerHTML = "";
+  /** 一覧は Tab の停止点を1つにし、行の間は矢印キーで動く。 */
+  function setTabStop(button) {
+    bookmarkList.querySelector('.bookmark-item[tabindex="0"]')?.setAttribute("tabindex", "-1");
+    button?.setAttribute("tabindex", "0");
+  }
 
-    if (items.length === 0 && !state.loading) {
-      emptyMessage.hidden = false;
-      emptyMessage.textContent = state.searchQuery
-        ? t("mainNoMatch", "No matching bookmarks")
-        : t("mainEmpty", "No bookmarks");
+  bookmarkList.addEventListener("focusin", (event) => {
+    setTabStop(event.target.closest(".bookmark-item"));
+  });
+
+  function showMessage(text, canRetry = false) {
+    emptyText.textContent = text;
+    btnRetry.hidden = !canRetry;
+    emptyMessage.hidden = false;
+  }
+
+  /** まだ見せる一覧がなく、取得の結果を待っている。 */
+  function isWaitingForList() {
+    return state.loading && state.bookmarks.length === 0;
+  }
+
+  function renderBookmarks(items) {
+    // 描き直しで行が消えるため、行にフォーカスがあれば同じブックマークへ戻す。
+    const focusedItem = bookmarkItems.get(document.activeElement);
+    bookmarkList.replaceChildren();
+
+    if (items.length === 0 && !isWaitingForList()) {
+      if (state.errorText) {
+        showMessage(state.errorText, true);
+      } else {
+        showMessage(state.searchQuery
+          ? t("mainNoMatch", "No matching bookmarks")
+          : t("mainEmpty", "No bookmarks"));
+      }
+      if (focusedItem) searchInput.focus();
       return;
     }
 
     emptyMessage.hidden = true;
     const fragment = document.createDocumentFragment();
-    items.forEach((item, i) => fragment.appendChild(createBookmarkItem(item, i, animate)));
+    items.forEach((item) => fragment.appendChild(createBookmarkItem(item)));
     bookmarkList.appendChild(fragment);
+
+    const buttons = [...bookmarkList.querySelectorAll(".bookmark-item")];
+    setTabStop(buttons[0]);
+    if (state.searchQuery) buttons[0]?.classList.add("enter-target");
+    if (focusedItem) {
+      const index = items.findIndex((item) => item._id === focusedItem._id);
+      (buttons[index] ?? searchInput).focus({ preventScroll: true });
+    }
   }
 
   // ========== ローディング表示 ==========
 
   function showLoading() {
     loadingIndicator.hidden = false;
+    if (isWaitingForList()) announce(liveStatus, t("mainLoading", "Loading"));
   }
 
   function hideLoading() {
@@ -200,13 +273,17 @@ document.addEventListener("DOMContentLoaded", async () => {
       state.bookmarks = [];
       state.searchQuery = "";
       searchInput.value = "";
-      bookmarkList.innerHTML = "";
+      syncSearchControls();
+      bookmarkList.replaceChildren();
     }
 
     const currentGen = ++loadGeneration;
     state.loading = true;
+    state.errorText = null;
+    const hadBookmarks = state.bookmarks.length > 0;
     showLoading();
-    emptyMessage.hidden = true;
+    // 前回の一覧を出したままなら、「該当なし」の表示も残す。
+    if (!hadBookmarks) emptyMessage.hidden = true;
 
     const collectionId = state.selectedCollection?._id || 0;
 
@@ -214,13 +291,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const result = await sendMessage({
       action: Actions.GET_BOOKMARKS,
       collectionId,
-    });
+    }).catch(() => null);
 
     if (currentGen !== loadGeneration) {
       return;
     }
 
-    if (!handleBookmarkError(result, !reset)) return;
+    // 前回の一覧を出したままなら黙って続ける。見せるものがなければエラーを出す。
+    if (!handleBookmarkError(result, hadBookmarks)) return;
 
     // ログアウトや 401 で generation が進んでいたら、state もキャッシュも書き戻さない
     if (currentGen !== loadGeneration) {
@@ -231,6 +309,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     resetLoading();
     applyFilter();
+    if (!hadBookmarks) announceResults(bookmarkList.childElementCount);
   }
 
   /**
@@ -238,31 +317,24 @@ document.addEventListener("DOMContentLoaded", async () => {
    * silent=true の場合 (キャッシュ背景のリフレッシュ) はエラー UI を出さず黙って終了する。
    */
   function handleBookmarkError(res, silent = false) {
-    if (!res) {
-      resetLoading();
-      if (!silent) showErrorMessage(t("errorCommunication", "Communication failed"));
-      return false;
-    }
-    if (res.error === "unauthorized") {
+    if (res && !res.error) return true;
+    if (res?.error === "unauthorized") {
       resetToLoginScreen();
       return false;
     }
-    if (res.error === "network") {
-      resetLoading();
-      if (!silent) showErrorMessage(t("errorNetwork", "Could not connect to the network"));
-      return false;
-    }
-    if (res.error) {
-      resetLoading();
-      if (!silent) showErrorMessage(t("errorLoadFailed", "Failed to load"));
-      return false;
-    }
-    return true;
+
+    resetLoading();
+    if (silent) return false;
+    if (!res) showErrorMessage(t("errorCommunication", "Communication failed"));
+    else if (res.error === "network") showErrorMessage(t("errorNetwork", "Could not connect to the network"));
+    else showErrorMessage(t("errorLoadFailed", "Failed to load"));
+    return false;
   }
 
   function showErrorMessage(msg) {
-    emptyMessage.hidden = false;
-    emptyMessage.textContent = msg;
+    state.errorText = msg;
+    showMessage(msg, true);
+    announce(liveAlert, msg);
   }
 
   /**
@@ -272,10 +344,7 @@ document.addEventListener("DOMContentLoaded", async () => {
    * selectedCollection も前ユーザーのコレクション ID なので取得先が狂う。
    */
   function clearUserScopedStorage() {
-    return chrome.storage.local.remove([
-      StorageKeys.BOOKMARKS_CACHE,
-      StorageKeys.SELECTED_COLLECTION,
-    ]);
+    return chrome.storage.local.remove([...UserDataStorageKeys]);
   }
 
   /**
@@ -284,57 +353,80 @@ document.addEventListener("DOMContentLoaded", async () => {
    */
   function resetToLoginScreen() {
     loadGeneration++;
+    loginSession++;
+    collectionsRequest = null;
     resetLoading();
     state.bookmarks = [];
     state.collections = [];
     state.selectedCollection = null;
     state.searchQuery = "";
+    state.errorText = null;
     searchInput.value = "";
-    bookmarkList.innerHTML = "";
+    syncSearchControls();
+    bookmarkList.replaceChildren();
     collectionName.textContent = t("collectionAll", "All");
     showScreen(Screens.LOGIN);
+    btnLogin.focus();
     return clearUserScopedStorage();
   }
 
   // ========== 検索フィルタ ==========
 
-  // 初回表示や検索だけアニメーションし、取得後の差分更新では繰り返さない。
-  function applyFilter(animate = false) {
+  function applyFilter() {
     const q = state.searchQuery.toLowerCase();
     const filteredBookmarks = q
       ? state.bookmarks.filter(
         (b) => b._titleLower.includes(q) || b._domainLower.includes(q),
       )
       : state.bookmarks;
-    renderBookmarks(filteredBookmarks, animate);
+    renderBookmarks(filteredBookmarks);
   }
 
-  const onSearchInput = debounce(() => {
-    state.searchQuery = searchInput.value.trim();
-    // 検索クエリ変更時は「あたらしい結果」なので animate=true
-    applyFilter(true);
-  }, SharedConfig.SEARCH_DEBOUNCE_MS);
+  /** 入力中は「/」の案内を消去ボタンに替える。 */
+  function syncSearchControls() {
+    const hasValue = searchInput.value !== "";
+    searchKbd.hidden = hasValue;
+    btnClearSearch.hidden = !hasValue;
+  }
+
+  function commitSearch() {
+    const query = searchInput.value.trim();
+    if (query === state.searchQuery) return;
+    state.searchQuery = query;
+    applyFilter();
+    listContainer.scrollTop = 0;
+    if (!isWaitingForList() && !state.errorText) announceResults(bookmarkList.childElementCount);
+  }
+
+  const onSearchInput = debounce(commitSearch, SharedConfig.SEARCH_DEBOUNCE_MS);
+
+  function clearSearch() {
+    searchInput.value = "";
+    syncSearchControls();
+    commitSearch();
+    searchInput.focus();
+  }
 
   // ========== コレクションツリー ==========
 
-  function renderCollectionTree(collections) {
-    collectionTree.innerHTML = "";
+  function renderCollectionTree(container, collections) {
+    container.replaceChildren();
 
     const allItem = createCollectionItem(
       { _id: 0, title: t("collectionAll", "All"), count: null },
       0,
     );
-    collectionTree.appendChild(allItem);
+    container.appendChild(allItem);
 
-    appendCollectionNodes(collections, 0);
+    appendCollectionNodes(container, collections, 0);
   }
 
   /** 深さ優先で全世代を並べる (Raindrop は 3 階層以上のネストを許すため段数を固定しない) */
-  function appendCollectionNodes(nodes, depth) {
+  function appendCollectionNodes(container, nodes, depth) {
     for (const col of nodes) {
-      collectionTree.appendChild(createCollectionItem(col, depth));
+      container.appendChild(createCollectionItem(col, depth));
       if (col.children?.length) {
-        appendCollectionNodes(col.children, depth + 1);
+        appendCollectionNodes(container, col.children, depth + 1);
       }
     }
   }
@@ -346,6 +438,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const selectedId = state.selectedCollection?._id ?? 0;
     if (col._id === selectedId) {
       div.classList.add("selected");
+      div.setAttribute("aria-current", "true");
     }
 
     for (let i = 0; i < depth; i++) {
@@ -375,11 +468,160 @@ document.addEventListener("DOMContentLoaded", async () => {
       collectionName.textContent = selected?.title || t("collectionAll", "All");
 
       showScreen(Screens.MAIN);
+      searchInput.focus();
       loadBookmarks(true);
     });
 
     return div;
   }
+
+  let collectionsRequest = null;
+  let loginSession = 0;
+
+  /** 取得中に開き直しても、要求は1本にまとめる。 */
+  function requestCollections() {
+    if (collectionsRequest) return collectionsRequest;
+    const request = sendMessage({ action: Actions.GET_COLLECTIONS })
+      .catch(() => null)
+      .finally(() => {
+        if (collectionsRequest === request) collectionsRequest = null;
+      });
+    collectionsRequest = request;
+    return request;
+  }
+
+  /** 設定画面と見出しの切替の両方で使う。取得済みならすぐ描き、なければ取得する。 */
+  async function showCollections(container) {
+    if (state.collections.length > 0) {
+      renderCollectionTree(container, state.collections);
+      return;
+    }
+
+    container.replaceChildren();
+    const loader = document.createElement("div");
+    loader.className = "loading";
+    const dot = document.createElement("span");
+    dot.className = "pulse-dot";
+    const label = document.createElement("span");
+    label.textContent = t("mainLoading", "Loading");
+    loader.append(dot, label);
+    container.appendChild(loader);
+    announce(liveStatus, label.textContent);
+
+    const session = loginSession;
+    const res = await requestCollections();
+    // ログイン画面へ戻った後に届いた応答で、次のセッションを書き換えない。
+    if (session !== loginSession) return;
+    if (res?.collections) {
+      state.collections = res.collections;
+      renderCollectionTree(container, res.collections);
+    } else if (res?.error === "unauthorized") {
+      await resetToLoginScreen();
+    } else {
+      showCollectionsError(container);
+    }
+  }
+
+  function showCollectionsError(container) {
+    const err = document.createElement("div");
+    err.className = "empty-message";
+    const text = document.createElement("p");
+    text.textContent = t("errorCollectionsLoadFailed", "Failed to load collections");
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn-secondary";
+    retry.textContent = t("retryButton", "Try again");
+    retry.addEventListener("click", async () => {
+      await showCollections(container);
+      // 待つ間に別の場所へ移っていたら、フォーカスを奪わない。
+      if (document.activeElement !== document.body) return;
+      container.querySelector(".collection-item.selected, .btn-secondary")?.focus();
+    });
+    err.append(text, retry);
+    container.replaceChildren(err);
+    // 閉じた後に届いた失敗は読み上げない。
+    if (container.checkVisibility()) announce(liveAlert, text.textContent);
+  }
+
+  // 前回の選択状態が一瞬見えないよう、表示の直前に描く。
+  let collectionsShown = null;
+  collectionPopover.addEventListener("beforetoggle", (event) => {
+    if (event.newState === "open") collectionsShown = showCollections(collectionPopover);
+  });
+
+  collectionPopover.addEventListener("toggle", async (event) => {
+    if (event.newState !== "open") return;
+    await collectionsShown;
+    // 取得を待つ間に閉じたり別の場所へ移ったりしていたら、フォーカスを奪わない。
+    const active = document.activeElement;
+    if (!collectionPopover.matches(":popover-open")) return;
+    if (active !== btnCollection && active !== document.body) return;
+    (collectionPopover.querySelector(".selected") ?? collectionPopover.querySelector("button"))?.focus();
+  });
+
+  // ========== キーボード操作 ==========
+
+  /** 矢印・Home・End で container 内のボタンを移動する。動かしたら true。 */
+  function moveFocus(container, selector, event) {
+    const buttons = [...container.querySelectorAll(selector)];
+    const index = buttons.indexOf(document.activeElement);
+    if (index < 0) return false;
+    const next = {
+      ArrowDown: Math.min(index + 1, buttons.length - 1),
+      ArrowUp: index - 1,
+      Home: 0,
+      End: buttons.length - 1,
+    }[event.key];
+    if (next === undefined) return false;
+    if (next >= 0) buttons[next].focus();
+    else if (container === bookmarkList) searchInput.focus();
+    return true;
+  }
+
+  function onSearchKey(event) {
+    if (event.key === "Escape" && searchInput.value) {
+      clearSearch();
+      return true;
+    }
+    if (event.key === "ArrowDown") {
+      commitSearch();
+      bookmarkList.querySelector(".bookmark-item")?.focus();
+      return true;
+    }
+    if (event.key === "Enter") {
+      commitSearch();
+      if (state.searchQuery) openBookmark(bookmarkList.querySelector(".bookmark-item"));
+      return true;
+    }
+    return false;
+  }
+
+  function onMainKey(event) {
+    if (event.target === searchInput) return onSearchKey(event);
+    if (event.key === "/") {
+      closeCollectionPopover();
+      searchInput.focus();
+      searchInput.select();
+      return true;
+    }
+    if (collectionPopover.matches(":popover-open")) {
+      if (event.key === "Escape") {
+        closeCollectionPopover();
+        btnCollection.focus();
+        return true;
+      }
+      return moveFocus(collectionPopover, ".collection-item", event);
+    }
+    return moveFocus(bookmarkList, ".bookmark-item", event);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    // 日本語変換の確定や、ブラウザ側のショートカットには反応しない。
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (screenMain.hidden) return;
+    if (onMainKey(event)) event.preventDefault();
+  });
 
   // ========== イベントハンドラ ==========
 
@@ -395,52 +637,37 @@ document.addEventListener("DOMContentLoaded", async () => {
         state.selectedCollection = null;
         collectionName.textContent = t("collectionAll", "All");
         showScreen(Screens.MAIN);
+        searchInput.focus();
         loadBookmarks(true);
       } else {
         loginError.textContent = res?.error || t("errorLoginFailed", "Login failed");
         loginError.hidden = false;
+        announce(liveAlert, loginError.textContent);
       }
     } finally {
       btnLogin.disabled = false;
+      // 無効にした間に外れたフォーカスを戻す。
+      if (!screenLogin.hidden) btnLogin.focus();
     }
   });
 
   btnSettings.addEventListener("click", async () => {
     showScreen(Screens.SETTINGS);
-
-    // キャッシュがあれば即座に表示
-    if (state.collections.length > 0) {
-      renderCollectionTree(state.collections);
-      return;
-    }
-
-    collectionTree.innerHTML = "";
-    const loader = document.createElement("div");
-    loader.className = "loading";
-    const dot = document.createElement("span");
-    dot.className = "pulse-dot";
-    const label = document.createElement("span");
-    label.textContent = t("mainLoading", "Loading");
-    loader.append(dot, label);
-    collectionTree.appendChild(loader);
-
-    const res = await sendMessage({ action: Actions.GET_COLLECTIONS });
-    if (res?.collections) {
-      state.collections = res.collections;
-      renderCollectionTree(res.collections);
-    } else if (res?.error === "unauthorized") {
-      await resetToLoginScreen();
-    } else {
-      collectionTree.innerHTML = "";
-      const err = document.createElement("div");
-      err.className = "empty-message";
-      err.textContent = t("errorCollectionsLoadFailed", "Failed to load collections");
-      collectionTree.appendChild(err);
-    }
+    btnBack.focus();
+    await showCollections(collectionTree);
   });
+
+  btnRetry.addEventListener("click", () => {
+    // 読み込み中はボタンが消えるため、先にフォーカスを移す。検索語は残す。
+    searchInput.focus();
+    loadBookmarks(false);
+  });
+
+  btnClearSearch.addEventListener("click", clearSearch);
 
   btnBack.addEventListener("click", () => {
     showScreen(Screens.MAIN);
+    btnSettings.focus();
   });
 
   themeBtns.forEach((btn) => {
@@ -459,7 +686,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  searchInput.addEventListener("input", onSearchInput);
+  searchInput.addEventListener("input", () => {
+    syncSearchControls();
+    onSearchInput();
+  });
 
   btnLogout.addEventListener("click", async () => {
     await sendMessage({ action: Actions.LOGOUT });
@@ -476,7 +706,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       StorageKeys.LINK_OPEN_MODE,
       StorageKeys.BOOKMARKS_CACHE,
     ]),
-    sendMessage({ action: Actions.CHECK_AUTH }),
+    sendMessage({ action: Actions.CHECK_AUTH }).catch(() => null),
   ]);
 
   applyTheme(stored[StorageKeys.THEME_MODE] || ThemeMode.AUTO);
@@ -487,6 +717,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (authRes?.authenticated) {
     showScreen(Screens.MAIN);
+    searchInput.focus();
 
     // 選択中コレクションのキャッシュがあれば即座に表示する。
     // TTL 超過時も表示を維持しつつ、裏で最新データを取得する。
@@ -499,8 +730,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (cacheMatchesSelection) {
       state.bookmarks = cache.items.map(normalize);
-      // キャッシュ初回表示は「初めて見せる」フェードイン
-      renderBookmarks(state.bookmarks, true);
+      renderBookmarks(state.bookmarks);
       if (!isBookmarksCacheFresh(cache)) {
         loadBookmarks(false);
       }

@@ -18,7 +18,7 @@ const StorageKeys = Object.freeze({
   BOOKMARKS_CACHE: "bookmarksCache",
 });
 
-/** @readonly popup / background \u5171\u7528\u8a2d\u5b9a (OAuth \u7cfb\u306f background \u5185\u90e8\u3067\u500b\u5225\u4fdd\u6301) */
+/** @readonly popup / background 共用設定 (OAuth 系は background 内部で個別保持) */
 const SharedConfig = Object.freeze({
   PER_PAGE: 50,
   FAVICON_SIZE: 16,
@@ -27,27 +27,33 @@ const SharedConfig = Object.freeze({
   BOOKMARKS_REFRESH_INTERVAL_MINUTES: 5,
 });
 
-/** @readonly \u30c8\u30fc\u30af\u30f3\u95a2\u9023\u306e StorageKey \u7fa4 (save/clear \u3067\u5171\u901a) */
+/** @readonly トークン関連の StorageKey 群 (save/clear で共通) */
 const TokenStorageKeys = Object.freeze([
   StorageKeys.ACCESS_TOKEN,
   StorageKeys.REFRESH_TOKEN,
   StorageKeys.TOKEN_EXPIRY,
 ]);
 
-/** @readonly \u30ea\u30f3\u30af\u306e\u958b\u304d\u65b9 */
+/** @readonly アカウントが変わるときに消す、利用者ごとのデータの StorageKey 群 */
+const UserDataStorageKeys = Object.freeze([
+  StorageKeys.SELECTED_COLLECTION,
+  StorageKeys.BOOKMARKS_CACHE,
+]);
+
+/** @readonly リンクの開き方 */
 const LinkOpenMode = Object.freeze({
   CURRENT: "current",
   NEW_TAB: "newTab",
 });
 
-/** @readonly \u30c6\u30fc\u30de\u30e2\u30fc\u30c9 */
+/** @readonly テーマモード */
 const ThemeMode = Object.freeze({
   AUTO: "auto",
   LIGHT: "light",
   DARK: "dark",
 });
 
-/** @readonly \u753b\u9762\u72b6\u614b */
+/** @readonly 画面状態 */
 const Screens = Object.freeze({
   LOGIN: "login",
   MAIN: "main",
