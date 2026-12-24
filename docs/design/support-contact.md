@@ -8,6 +8,7 @@
 
 - 問い合わせは `support.kagayoi.com` の別サービスへ送る。Raindrop.io の認証とは独立している。
 - セッションは `window.sessionStorage` の `kagayoi-support-session` に保持する。部品は `storage` 属性で `local` を選べるが、フッターはその属性を渡さず既定の `session` になる。Raindrop.io のログアウト処理はこのキーを削除しない。
-- Firefox のデータ申告は、本人識別情報・認証情報を必須、問い合わせ本文を任意とする。部品が送信前に任意データの許可を求める。
+- 部品は問い合わせにブラウザ・OS の種類とバージョン、CPU アーキテクチャを添付し、送信前にフォームへ表示する。不具合調査に使う情報に限り、端末の識別につながる値は取らない。
+- Firefox のデータ申告は、本人識別情報・認証情報を必須、問い合わせ本文（`personalCommunications`）と環境情報（`technicalAndInteraction`）を任意とする。部品が送信前に許可を求め、拒否されると本文を含む送信は中止する。環境情報だけを尋ねて拒否された場合は、添付せずに送る。
 - favicon はドメイン名を Google Favicon Service へ送り、フォントは Google Fonts から取得する。フォントが取得できない場合はシステムフォントにフォールバックする。
 - 保存先と送信データの詳細は [プライバシーポリシー](../privacy-policy.md) を正本とする。
