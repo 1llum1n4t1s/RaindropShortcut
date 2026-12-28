@@ -6,7 +6,7 @@
   "scripts": {
     "deps": "bun scripts/Install-Dependencies.mjs",
     "sync:support": "bun --preserve-symlinks-main ./node_modules/@kagayoi/support-extension/bin/kagayoi-support-sync.mjs",
-    "test": "bun test",
+    "test": "bun --bun run generate-icons && bun test",
     "generate-icons": "bun scripts/generate-icons.js",
     "generate-screenshots": "bun webstore/vitrina/vitrina.mjs generate",
     "build": "bun --bun run sync:support && bun --bun run generate-icons && bun --bun run generate-screenshots"

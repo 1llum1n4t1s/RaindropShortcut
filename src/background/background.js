@@ -839,8 +839,9 @@ function today() {
 
 /** 期限内の結果。無ければ null。 */
 async function readSavedIcon(url) {
-  const cache = await caches.open(SITE_ICON_CACHE);
-  const saved = /** @type {SavedIcon | null | undefined} */ (await (await cache.match(url))?.json().catch(() => null));
+  // open すると、列をオフにして消した後の読み取りで、空の保存先を作り直してしまう。
+  const response = await caches.match(url, { cacheName: SITE_ICON_CACHE });
+  const saved = /** @type {SavedIcon | null | undefined} */ (await response?.json().catch(() => null));
   if (!saved) return null;
   return today() - saved.savedDay < (saved.icon ? 30 : 7) ? saved : null;
 }
@@ -883,7 +884,6 @@ async function loadSiteIcon(host, tabId, readOnly) {
   const generation = sessionGeneration;
   if (!(await isSidebarWanted())) return "";
   const url = `https://${host}/apple-touch-icon.png`;
-  // 保存できない環境では、ページを開くたびに通信することになるため、ここで失敗させて取得しない。
   const saved = await readSavedIcon(url);
   if (saved?.icon) {
     const due = tabId != null && !readOnly && today() > saved.checkedDay;
@@ -897,6 +897,13 @@ async function loadSiteIcon(host, tabId, readOnly) {
     return saved.icon;
   }
   if (readOnly) return "";
+  if (saved === null) {
+    // 保存できない環境では、ページを開くたびに通信することになるため、ここで失敗させて取得しない。
+    // 列をオフにして消した後に作り直さないよう、消去と同じ順番待ちに入れる。
+    const ready = sidebarSync.then(async () => (await isSidebarWanted()) && Boolean(await caches.open(SITE_ICON_CACHE)));
+    sidebarSync = ready.catch(() => {});
+    if (!(await ready)) return "";
+  }
 
   const canFetch = saved === null && isPublicHost(host);
   let source = "site";

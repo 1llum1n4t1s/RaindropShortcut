@@ -527,7 +527,7 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
       await page.evaluate(() => document.body.insertAdjacentHTML("beforeend",
         '<div id="fixed-bar" style="position: fixed; top: 0; left: 0; width: 100px; height: 60px"></div>'));
       const barAt = (left) => page.waitForFunction((expected) =>
-        document.getElementById("fixed-bar").getBoundingClientRect().left === expected, { timeout: 5_000 }, left);
+        document.getElementById("fixed-bar").getBoundingClientRect().left === expected, { timeout: 5_000, polling: 100 }, left);
       await barAt(48);
       // 余白だけ付いて列がまだ無い、読み込み中のページも引き継ぐ。
       const loading = await browser.newPage();
@@ -552,7 +552,8 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
       await popup.goto(target.url().replace("background/background.js", "popup/popup.html"));
       await popup.evaluate(() => chrome.storage.local.set({ sidebarEnabled: false }));
       for (const target of [page, loading]) {
-        await target.waitForFunction(() => document.documentElement.style.marginLeft === "7px", { timeout: 5_000 });
+        // 裏に回ったタブは描画されず、描画のたびに確かめる既定の待ち方では気付けない。
+        await target.waitForFunction(() => document.documentElement.style.marginLeft === "7px", { timeout: 5_000, polling: 100 });
         assert.equal(await target.$(FRAME), null);
       }
       await barAt(0);
