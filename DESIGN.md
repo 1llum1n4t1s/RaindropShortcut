@@ -11,7 +11,7 @@ Raindrop.io の保存済みブックマークを、ツールバーからコレ�
 | `src/popup/` | ログイン・メイン・設定の3画面、ローカル検索、テーマ、リンクの開き方。API は直接呼ばない。 |
 | `src/background/background.js` | OAuth、トークン更新、Raindrop.io API、全件取得、キャッシュ更新。 |
 | `src/lib/actions.js` | メッセージ名・ストレージキーの凍結グローバル定数。popup と background が共有する。 |
-| `src/sidebar/` | Web ページ左端のアイコン列（任意）。content script `frame.js` が拡張ページ `sidebar.html` を iframe で置く。 |
+| `src/sidebar/` | Web ページ左端のアイコン列（任意）。content script `frame.js` が拡張ページ `sidebar.html` を iframe で置き、ページの余白と、画面基準で配置された要素の位置を列の幅だけずらす（方式と制約は [docs/agents/architecture.md](docs/agents/architecture.md)）。 |
 | `src/shared/` | Kagayoi Support の問い合わせ部品と UI 言語切替 `ui-localizer.js`（逐語コピー）。 |
 | `scripts/`、`webstore/` | 配布物の配置・検証、ストア連携、掲載画像。実行時には使わない。 |
 
