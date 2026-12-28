@@ -15,6 +15,9 @@ Eine Chrome-Erweiterung, die Ihre in Raindrop.io gespeicherten Lesezeichen mit e
 ・Öffnungsart der Links wählbar
   In den Einstellungen legen Sie fest, ob Lesezeichen in einem „Neuer Tab“ oder im „Aktueller Tab“ geöffnet werden.
 
+・Symbolleiste links
+  Wenn Sie sie in den Einstellungen einschalten, erscheinen die Lesezeichen der ausgewählten Sammlung als Symbole am linken Rand von Webseiten und lassen sich von dort mit einem Klick öffnen.
+
 ・Schnelle Anzeige (lokaler Cache)
   Die Lesezeichenliste der ausgewählten Sammlung wird alle 5 Minuten im Hintergrund abgerufen und auf Ihrem Gerät gespeichert.
   Ein Klick auf das Symbol zeigt sofort die gespeicherte Liste an. Liegt der letzte Abruf mehr als 5 Minuten zurück, wird die aktuelle Liste abgerufen, während die gespeicherte angezeigt bleibt.

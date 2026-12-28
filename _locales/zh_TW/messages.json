@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "目前分頁"
   },
+  "settingsSidebar": {
+    "message": "左側圖示列"
+  },
+  "settingsSidebarOff": {
+    "message": "關閉"
+  },
+  "settingsSidebarOn": {
+    "message": "開啟"
+  },
+  "settingsSidebarHint": {
+    "message": "在網頁左側以圖示縱向顯示所選的收藏集。新分頁等瀏覽器內建頁面不會顯示。"
+  },
   "settingsTheme": {
     "message": "主題"
   },

@@ -5,6 +5,14 @@ const Actions = Object.freeze({
   LOGOUT: "logout",
   GET_COLLECTIONS: "getCollections",
   GET_BOOKMARKS: "getBookmarks",
+  OPEN_FROM_SIDEBAR: "openFromSidebar",
+  GET_SITE_ICON: "getSiteIcon",
+  SITE_ICON_FOUND: "siteIconFound",
+  // この2つは src/sidebar/frame.js にも同じ文字列で書いてある。
+  GET_SIDEBAR_STATE: "getSidebarState",
+  REMOVE_SIDEBAR: "removeSidebar",
+  // frame.js は何もせず受け取る。届いたことで、列が生きていると分かる。
+  PING_SIDEBAR: "pingSidebar",
 });
 
 /** @readonly ストレージキー */
@@ -16,12 +24,19 @@ const StorageKeys = Object.freeze({
   THEME_MODE: "themeMode",
   LINK_OPEN_MODE: "linkOpenMode",
   BOOKMARKS_CACHE: "bookmarksCache",
+  SIDEBAR_ENABLED: "sidebarEnabled",
 });
 
 /** @readonly popup / background 共用設定 (OAuth 系は background 内部で個別保持) */
 const SharedConfig = Object.freeze({
   PER_PAGE: 50,
   FAVICON_SIZE: 16,
+  // 高解像度の画面でもぼやけないよう、表示寸法 (24px) より大きく取る。
+  SIDEBAR_FAVICON_SIZE: 64,
+  // これより小さい画像は、高解像度の画面でぼやける (表示寸法の2倍)。
+  SIDEBAR_FAVICON_MIN_SIZE: 48,
+  SIDEBAR_SVG_MAX_LENGTH: 32 * 1024,
+  SIDEBAR_RENDER_CHUNK: 100,
   SEARCH_DEBOUNCE_MS: 200,
   BOOKMARKS_FETCH_CONCURRENCY: 6,
   BOOKMARKS_REFRESH_INTERVAL_MINUTES: 5,
@@ -39,6 +54,11 @@ const UserDataStorageKeys = Object.freeze([
   StorageKeys.SELECTED_COLLECTION,
   StorageKeys.BOOKMARKS_CACHE,
 ]);
+
+/** @readonly 左端のアイコン列を全サイトへ出すための、任意の権限 (有効にしたときだけ求める) */
+const SidebarPermissions = Object.freeze({
+  origins: ["http://*/*", "https://*/*"],
+});
 
 /** @readonly リンクの開き方 */
 const LinkOpenMode = Object.freeze({

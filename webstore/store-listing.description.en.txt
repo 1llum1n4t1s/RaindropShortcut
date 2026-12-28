@@ -15,6 +15,9 @@ A Chrome extension that lists the bookmarks you saved in Raindrop.io in a compac
 ・Choose how links open
   In the settings, choose whether bookmarks open in a "New tab" or in the "Current tab".
 
+・Icon bar on the left
+  Turn it on in settings to line up the bookmarks of the selected collection as icons along the left side of web pages, and open them with one click from there.
+
 ・Fast display (local cache)
   The bookmark list of the selected collection is fetched in the background every 5 minutes and stored on your device.
   Click the icon to see the saved list right away. If more than 5 minutes have passed since the last fetch, the latest list is fetched while the saved one stays on screen.

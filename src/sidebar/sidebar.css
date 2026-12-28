@@ -1,0 +1,123 @@
+/* 配色は popup.css のトークンと同じ値。 */
+:root {
+  --paper: #F6F9FC;
+  --ink-soft: #54657A;
+  --rule-bold: rgba(27, 39, 56, 0.16);
+  --accent: #3F94BD;
+  --accent-tint: rgba(63, 148, 189, 0.16);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --paper: #0E1721;
+    --ink-soft: #95A8BC;
+    --rule-bold: rgba(222, 233, 244, 0.16);
+    --accent: #6BBADD;
+    --accent-tint: rgba(107, 186, 221, 0.20);
+    color-scheme: dark;
+  }
+}
+
+:root.dark {
+  --paper: #0E1721;
+  --ink-soft: #95A8BC;
+  --rule-bold: rgba(222, 233, 244, 0.16);
+  --accent: #6BBADD;
+  --accent-tint: rgba(107, 186, 221, 0.20);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  border-right: 1px solid var(--rule-bold);
+}
+
+#sidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* 一覧が収まらないときだけ、上下に出すボタン。端に着いたら薄くする (消すと並びがずれるため)。 */
+.scroll-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  height: 36px;
+  color: var(--accent);
+  background: var(--accent-tint);
+  border: 0;
+  cursor: pointer;
+}
+
+.scroll-button[hidden] {
+  display: none;
+}
+
+.scroll-button:hover {
+  color: var(--paper);
+  background: var(--accent);
+}
+
+.scroll-button:disabled {
+  color: var(--ink-soft);
+  background: none;
+  opacity: 0.35;
+  cursor: default;
+}
+
+.scroll-button svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sidebar-item {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ink-soft);
+  font: 500 15px/1 system-ui, sans-serif;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.sidebar-item:hover {
+  background: var(--accent-tint);
+}
+
+.sidebar-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.sidebar-item img {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}

@@ -6,7 +6,7 @@ popup を開いた瞬間に一覧を出し、ログアウト後に古い取得�
 
 ## 保存内容
 
-`chrome.storage.local` に `selectedCollection`（`{ _id, title }`、未選択は「すべて」）、`themeMode`（`auto/light/dark`、既定は OS 追従）、`linkOpenMode`（`newTab/current`、既定は新しいタブ）、`bookmarksCache`（`{ collectionId, savedAt, items }`）を持つ。item は `_id/title/link/domain` のみ。
+`chrome.storage.local` に `selectedCollection`（`{ _id, title }`、未選択は「すべて」）、`themeMode`（`auto/light/dark`、既定は OS 追従）、`linkOpenMode`（`newTab/current`、既定は新しいタブ）、`sidebarEnabled`（左端のアイコン列、既定はオフ）、`bookmarksCache`（`{ collectionId, savedAt, items }`）を持つ。item は `_id/title/link/domain` のみ。
 
 ## データフロー
 

@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "現在のタブ"
   },
+  "settingsSidebar": {
+    "message": "左端のアイコン列"
+  },
+  "settingsSidebarOff": {
+    "message": "オフ"
+  },
+  "settingsSidebarOn": {
+    "message": "オン"
+  },
+  "settingsSidebarHint": {
+    "message": "選択中のコレクションを、Web ページの左端にアイコンで縦に並べます。新しいタブなどブラウザ自体のページには表示されません。"
+  },
   "settingsTheme": {
     "message": "テーマ"
   },

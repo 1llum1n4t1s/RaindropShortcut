@@ -797,7 +797,8 @@ body {
 }
 
 .theme-btn,
-.link-mode-btn {
+.link-mode-btn,
+.sidebar-btn {
   flex: 1;
   padding: 8px;
   font-family: var(--font-sans);
@@ -814,20 +815,30 @@ body {
 }
 
 .theme-btn:hover,
-.link-mode-btn:hover {
+.link-mode-btn:hover,
+.sidebar-btn:hover {
   color: var(--ink);
 }
 
 .theme-btn.selected,
-.link-mode-btn.selected {
+.link-mode-btn.selected,
+.sidebar-btn.selected {
   color: var(--accent-deep);
   background: var(--accent-tint);
 }
 
 .theme-btn:focus-visible,
-.link-mode-btn:focus-visible {
+.link-mode-btn:focus-visible,
+.sidebar-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.settings-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-soft);
 }
 
 /* ============================================================

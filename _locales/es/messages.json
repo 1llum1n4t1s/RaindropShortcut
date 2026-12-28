@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "Pestaña actual"
   },
+  "settingsSidebar": {
+    "message": "Barra de iconos a la izquierda"
+  },
+  "settingsSidebarOff": {
+    "message": "Desactivada"
+  },
+  "settingsSidebarOn": {
+    "message": "Activada"
+  },
+  "settingsSidebarHint": {
+    "message": "Muestra la colección seleccionada como iconos en el lado izquierdo de las páginas web. No aparece en páginas del navegador, como la de nueva pestaña."
+  },
   "settingsTheme": {
     "message": "Tema"
   },

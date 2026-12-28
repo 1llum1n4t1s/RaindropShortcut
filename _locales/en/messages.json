@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "Current tab"
   },
+  "settingsSidebar": {
+    "message": "Icon bar on the left"
+  },
+  "settingsSidebarOff": {
+    "message": "Off"
+  },
+  "settingsSidebarOn": {
+    "message": "On"
+  },
+  "settingsSidebarHint": {
+    "message": "Shows the selected collection as icons on the left side of web pages. It does not appear on browser pages such as the new tab page."
+  },
   "settingsTheme": {
     "message": "Theme"
   },

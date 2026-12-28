@@ -547,6 +547,387 @@ async function fetchAllBookmarks(
   return { items };
 }
 
+// ========== 左端のアイコン列 ==========
+
+const SIDEBAR_SCRIPT_ID = "sidebar-frame";
+const SIDEBAR_SCRIPT_FILE = "src/sidebar/frame.js";
+
+// 任意のサイトで content script を動かすため、トークンの入った storage を content script から読めなくする。
+// (Firefox の古い版には無い API)
+chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" })?.catch(() => {});
+
+/** 設定が有効で、ログイン中で、権限もあるときだけ出す。 */
+async function isSidebarWanted() {
+  const stored = await chrome.storage.local.get([
+    StorageKeys.SIDEBAR_ENABLED,
+    StorageKeys.ACCESS_TOKEN,
+  ]);
+  if (stored[StorageKeys.SIDEBAR_ENABLED] !== true || !stored[StorageKeys.ACCESS_TOKEN]) return false;
+  return chrome.permissions.contains({ origins: [...SidebarPermissions.origins] });
+}
+
+/** 応答しないタブがあっても全体を止めないよう、各タブの完了は待たない。 */
+async function forEachOpenTab(run) {
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (tab.id == null || tab.discarded) continue;
+    // ブラウザの内部ページなど、触れないタブの失敗は無視する。
+    Promise.resolve(run(tab.id)).catch(() => {});
+  }
+}
+
+/** 列がまだ無いページと、更新前の拡張の列が残ったページにだけ入れる。 */
+function injectMissingSidebars() {
+  return forEachOpenTab(async (tabId) => {
+    try {
+      await chrome.tabs.sendMessage(tabId, { action: Actions.PING_SIDEBAR }, { frameId: 0 });
+    } catch {
+      // 重いページの返事を待つ間に、オフやログアウトで列が要らなくなっていることがある。
+      if (!(await isSidebarWanted())) return;
+      await chrome.scripting.executeScript({ target: { tabId }, files: [SIDEBAR_SCRIPT_FILE] });
+      // 注入もページの応答を待つので、その間に要らなくなっていたら片付ける。
+      if (!(await isSidebarWanted())) await chrome.tabs.sendMessage(tabId, { action: Actions.REMOVE_SIDEBAR });
+    }
+  });
+}
+
+async function applySidebar(checkOpenTabs) {
+  const wanted = await isSidebarWanted();
+  const scripts = await chrome.scripting.getRegisteredContentScripts({ ids: [SIDEBAR_SCRIPT_ID] });
+  const registered = scripts.length > 0;
+
+  if (wanted) {
+    if (!registered) {
+      await chrome.scripting.registerContentScripts([{
+        id: SIDEBAR_SCRIPT_ID,
+        matches: [...SidebarPermissions.origins],
+        js: [SIDEBAR_SCRIPT_FILE],
+        runAt: "document_start",
+      }]);
+    }
+    if (!registered || checkOpenTabs) await injectMissingSidebars();
+    return;
+  }
+
+  if (registered) {
+    await chrome.scripting.unregisterContentScripts({ ids: [SIDEBAR_SCRIPT_ID] });
+    await forEachOpenTab((tabId) =>
+      chrome.tabs.sendMessage(tabId, { action: Actions.REMOVE_SIDEBAR }));
+  }
+
+  // どのサイトを保存しているかが分かるため、列を使わない間は残さない。
+  await caches.delete(SITE_ICON_CACHE).catch(() => {});
+
+  // 使わなくなった全サイトの権限は手放す。待つ間に有効へ戻されていたら残す。
+  const stored = await chrome.storage.local.get(StorageKeys.SIDEBAR_ENABLED);
+  if (stored[StorageKeys.SIDEBAR_ENABLED] === false) {
+    await chrome.permissions.remove({ origins: [...SidebarPermissions.origins] });
+  }
+}
+
+/** Firefox では Web ページ内の iframe から tabs API を使えないため、列で押されたリンクはここで開く。 */
+async function openFromSidebar({ url, inBackground }, tab) {
+  const stored = await chrome.storage.local.get(StorageKeys.LINK_OPEN_MODE);
+  if (!inBackground && stored[StorageKeys.LINK_OPEN_MODE] === LinkOpenMode.CURRENT) {
+    await chrome.tabs.update(tab.id, { url });
+  } else {
+    await chrome.tabs.create({ url, windowId: tab.windowId, active: !inBackground });
+  }
+}
+
+let sidebarSync = Promise.resolve();
+
+/** 設定・ログイン・権限の変化が重なっても、登録と解除が前後しないよう順に処理する。 */
+function syncSidebar(checkOpenTabs = false) {
+  sidebarSync = sidebarSync.then(() => applySidebar(checkOpenTabs)).catch(() => {});
+  return sidebarSync;
+}
+
+/**
+ * ブラウザの起動時に復元されるページは、列のスクリプトが登録されるより先に読み込まれることがある。
+ * 起動や拡張の再有効化の後、background が最初に動いたときに、開いているページを確かめる。
+ */
+async function fillSidebarsAtSessionStart() {
+  const key = "sidebarsFilled";
+  if ((await chrome.storage.session.get(key))[key]) return;
+  await chrome.storage.session.set({ [key]: true });
+  await syncSidebar(true);
+  // 確かめた瞬間に読み込みの途中だったページを拾い直す。
+  await new Promise((resolve) => setTimeout(resolve, 5_000));
+  await syncSidebar(true);
+}
+
+fillSidebarsAtSessionStart().catch(() => {});
+
+// ---------- サイト本体の高解像度アイコン ----------
+
+const SITE_ICON_CACHE = "site-icons";
+const DAY_MS = 24 * 60 * 60 * 1000;
+const siteIconPromises = new Map();
+/** ページのアイコンを待っている処理。別のタブで見つかったら、待つのをやめさせる。 */
+const pageIconWaiters = new Set();
+const refreshingIcons = new Set();
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
+/** 公開サイトか。IP アドレスや社内のホスト名には、こちらから通信しない。 */
+function isPublicHost(host) {
+  return /\.[a-z][a-z0-9-]*$/.test(host) &&
+    !/\.(local|localhost|localdomain|internal|intranet|lan|home|corp|arpa|test)$/.test(host);
+}
+
+function requestIcon(url) {
+  return fetchWithTimeout(url, {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    // HTTP キャッシュに残すと、消したつもりのアイコンが端末に残る。
+    cache: "no-store",
+    // 転送を追うと、サイト側の指定で社内のホストへも通信してしまう。
+    redirect: "error",
+  });
+}
+
+/** 表示に足りる大きさまで縮めた data URL。拡大はしない。 */
+async function shrinkIcon(bitmap) {
+  const size = Math.min(SharedConfig.SIDEBAR_FAVICON_SIZE, Math.max(bitmap.width, bitmap.height));
+  const canvas = new OffscreenCanvas(size, size);
+  const context = canvas.getContext("2d");
+  context.imageSmoothingQuality = "high";
+  const scale = size / Math.max(bitmap.width, bitmap.height);
+  const width = bitmap.width * scale;
+  const height = bitmap.height * scale;
+  context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
+  const png = await canvas.convertToBlob({ type: "image/png" });
+  const binary = Array.from(new Uint8Array(await png.arrayBuffer()), (byte) => String.fromCharCode(byte)).join("");
+  return `data:image/png;base64,${btoa(binary)}`;
+}
+
+/** サイト本体の大きいアイコン。無ければ空文字。 */
+async function fetchSiteIcon(url) {
+  // www の有無を揃えるだけの転送は多いので、付けて一度だけ試す。
+  const response = await requestIcon(url).catch((error) => {
+    if (url.startsWith("https://www.")) throw error;
+    return requestIcon(url.replace("https://", "https://www."));
+  });
+  if (!response.ok) return "";
+  const bitmap = await createImageBitmap(await response.blob());
+  const large = Math.min(bitmap.width, bitmap.height) >= SharedConfig.SIDEBAR_FAVICON_MIN_SIZE;
+  return large ? shrinkIcon(bitmap) : "";
+}
+
+function isSameSite(a, b) {
+  const bare = (host) => host.replace(/^www\./, "");
+  return a !== "" && bare(a) === bare(b);
+}
+
+const SVG_ELEMENTS = new Set([
+  "svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+  "defs", "linearGradient", "radialGradient", "stop", "title", "desc",
+]);
+const SVG_ATTRIBUTES = new Set([
+  "xmlns", "viewBox", "preserveAspectRatio", "width", "height", "id", "transform", "d", "points",
+  "color", "display", "visibility",
+  "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "fx", "fy",
+  "fill", "fill-rule", "fill-opacity", "stroke", "stroke-width", "stroke-opacity",
+  "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+  "offset", "stop-color", "stop-opacity", "gradientUnits", "gradientTransform", "spreadMethod",
+]);
+// 捨てると見た目が変わるうえ、残すと描画が終わらなくなることがある指定。
+const SVG_REFUSED_ATTRIBUTE = /^(style|filter|mask|clip-path|opacity|stroke-dasharray|(.*:)?href)$/i;
+const SVG_MAX_DEPTH = 10;
+
+/**
+ * 重ねがけや参照の入れ子で描画が終わらなくなる SVG を避けるため、
+ * 単純な図形だけのものに限り、許した要素と属性だけで組み立て直す。
+ */
+function toSafeSvgDataUrl(text) {
+  if (text.length > SharedConfig.SIDEBAR_SVG_MAX_LENGTH) return "";
+  const source = text.replace(/^\s*<\?xml[^>]*\?>/, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<!DOCTYPE[^>[]*>/i, "");
+  let depth = 0;
+  let safe = "";
+  let end = 0;
+  for (const tag of source.matchAll(/<(\/?)([A-Za-z]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/g)) {
+    // 要素の間の文字は表示に要らないので捨てる。読めない記述が混ざっていれば使わない。
+    if (source.slice(end, tag.index).includes("<")) return "";
+    end = tag.index + tag[0].length;
+    const [, closing, name, attributes, selfClosing] = tag;
+    if (!SVG_ELEMENTS.has(name)) return "";
+    if (closing) {
+      depth--;
+      safe += `</${name}>`;
+      continue;
+    }
+    if (!selfClosing && ++depth > SVG_MAX_DEPTH) return "";
+    safe += `<${name}`;
+    for (const [, key, quoted] of attributes.matchAll(/([\w:.-]+)\s*=\s*("[^"]*"|'[^']*')/g)) {
+      if (SVG_REFUSED_ATTRIBUTE.test(key)) return "";
+      if (!SVG_ATTRIBUTES.has(key)) continue;
+      if (/[&\\]|url\((?!#)/i.test(quoted)) return "";
+      safe += ` ${key}=${quoted}`;
+    }
+    safe += selfClosing ? "/>" : ">";
+  }
+  if (depth !== 0 || !safe.startsWith("<svg") || source.slice(end).includes("<")) return "";
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(safe)}`;
+}
+
+/** タブのアイコンの URL は、ページの読み込みが終わってから分かるので、決まるまで待つ。 */
+function waitForPageIconUrl(tabId, host) {
+  return new Promise((resolve) => {
+    const finish = (url) => {
+      clearTimeout(timer);
+      pageIconWaiters.delete(waiter);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      resolve(url);
+    };
+    const check = (tab) => {
+      if (!isSameSite(hostOf(tab?.url), host)) finish("");
+      else if (tab.favIconUrl) finish(tab.favIconUrl);
+    };
+    const onUpdated = (id, _changes, tab) => {
+      if (id === tabId) check(tab);
+    };
+    const waiter = { host, stop: () => finish("") };
+    pageIconWaiters.add(waiter);
+    // 無活動の background が止められる30秒より前に諦める。
+    const timer = setTimeout(() => finish(""), 25_000);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId).then(check, () => finish(""));
+  });
+}
+
+/** そのサイトを開いているタブが、今使っているアイコン。無ければ空文字。 */
+async function fetchPageIcon(tabId, host) {
+  const iconUrl = await waitForPageIconUrl(tabId, host);
+  if (!/^(https?|data):/.test(iconUrl)) return "";
+  const iconHost = hostOf(iconUrl);
+  // 公開サイトの指定で、社内のホストへ通信しない。
+  if (iconHost && !isPublicHost(iconHost) && !isSameSite(iconHost, host)) return "";
+  const response = await requestIcon(iconUrl);
+  if (!response.ok) return "";
+  const blob = await response.blob();
+  // background では SVG を描けないので、そのまま渡して列の側で描く。
+  if (blob.type.startsWith("image/svg+xml")) return toSafeSvgDataUrl(await blob.text());
+  return shrinkIcon(await createImageBitmap(blob));
+}
+
+/**
+ * 保存した結果。icon が空文字なら、探して見つからなかった記録。
+ * @typedef {{ icon: string, source: "site" | "page" | "", savedDay: number, checkedDay: number }} SavedIcon
+ */
+
+/** サイトを開いた時刻までは残さないよう、日付 (1970年からの日数) だけを記録する。 */
+function today() {
+  return Math.floor(Date.now() / DAY_MS);
+}
+
+/** 期限内の結果。無ければ null。 */
+async function readSavedIcon(url) {
+  const cache = await caches.open(SITE_ICON_CACHE);
+  const saved = /** @type {SavedIcon | null | undefined} */ (await (await cache.match(url))?.json().catch(() => null));
+  if (!saved) return null;
+  return today() - saved.savedDay < (saved.icon ? 30 : 7) ? saved : null;
+}
+
+/** @param {SavedIcon} entry */
+function saveIcon(host, url, entry, generation) {
+  sidebarSync = sidebarSync.then(async () => {
+    // 取得中に列が無効になったり、別のアカウントに替わったりしたら、消した後に書き戻さない。
+    if (!(await isSidebarWanted()) || generation !== sessionGeneration) return;
+    const latest = await readSavedIcon(url);
+    // 別のタブが先に見つけたアイコンを、「無かった」という記録や古いアイコンで上書きしない。
+    if (latest?.icon && (!entry.icon || latest.savedDay > entry.savedDay)) return;
+    const cache = await caches.open(SITE_ICON_CACHE);
+    await cache.put(url, Response.json(entry));
+    if (!entry.icon || entry.icon === latest?.icon) return;
+    for (const waiter of pageIconWaiters) if (isSameSite(waiter.host, host)) waiter.stop();
+    // すでに開いている他のタブの列にも反映する。
+    chrome.runtime.sendMessage({ action: Actions.SITE_ICON_FOUND, host, icon: entry.icon }).catch(() => {});
+  }).catch(() => {});
+  return sidebarSync;
+}
+
+/** サイトがアイコンを替えていることがあるため、開かれたときに1日1回まで取り直す。 */
+async function refreshSavedIcon(host, tabId, url, saved, generation) {
+  let source = "site";
+  let icon = isPublicHost(host) ? await fetchSiteIcon(url).catch(() => "") : "";
+  // サイト本体の大きいアイコンを、一時的な失敗でページの小さいアイコンに替えない。
+  if (!icon && saved.source === "page") {
+    source = "page";
+    icon = await fetchPageIcon(tabId, host).catch(() => "");
+  }
+  if (!icon && !navigator.onLine) return;
+  const now = today();
+  // 取れなければ今のアイコンを残し、確かめた時刻だけを進める。
+  const entry = icon ? { icon, source, savedDay: now, checkedDay: now } : { ...saved, checkedDay: now };
+  await saveIcon(host, url, entry, generation);
+}
+
+async function loadSiteIcon(host, tabId, readOnly) {
+  const generation = sessionGeneration;
+  if (!(await isSidebarWanted())) return "";
+  const url = `https://${host}/apple-touch-icon.png`;
+  // 保存できない環境では、ページを開くたびに通信することになるため、ここで失敗させて取得しない。
+  const saved = await readSavedIcon(url);
+  if (saved?.icon) {
+    const due = tabId != null && !readOnly && today() > saved.checkedDay;
+    if (due && !refreshingIcons.has(host)) {
+      refreshingIcons.add(host);
+      // 今のアイコンをすぐ見せるため、取り直しは待たない。
+      refreshSavedIcon(host, tabId, url, saved, generation)
+        .catch(() => {})
+        .finally(() => refreshingIcons.delete(host));
+    }
+    return saved.icon;
+  }
+  if (readOnly) return "";
+
+  const canFetch = saved === null && isPublicHost(host);
+  let source = "site";
+  let icon = canFetch ? await fetchSiteIcon(url).catch(() => "") : "";
+  if (!icon && tabId != null) {
+    source = "page";
+    icon = await fetchPageIcon(tabId, host).catch(() => "");
+  }
+  if (!icon) {
+    // 待つ間に、別のタブがアイコンを見つけていることがある。
+    const found = (await readSavedIcon(url))?.icon;
+    if (found) return found;
+    // 圏外での失敗は、アイコンが無いこととして覚えない。
+    if (!canFetch || !navigator.onLine) return "";
+    source = "";
+  }
+  const now = today();
+  await saveIcon(host, url, { icon, source, savedDay: now, checkedDay: now }, generation);
+  return icon;
+}
+
+/**
+ * 同じサイトへの並行取得は1本にまとめる。
+ * @param {{ id?: number, url?: string, incognito?: boolean }} [tab] 列を出しているタブ。そのサイト自身なら、ページのアイコンも使う
+ */
+function getSiteIcon(domain, tab) {
+  const host = hostOf(`https://${domain}/`);
+  if (!host) return Promise.resolve("");
+  const tabId = isSameSite(hostOf(tab?.url), host) ? tab.id : undefined;
+  // シークレットで開いたサイトの痕跡を残さないよう、保存済みのものを読むだけにする。
+  const readOnly = tab?.incognito === true;
+  const key = `${host} ${tabId ?? ""} ${readOnly}`;
+  if (!siteIconPromises.has(key)) {
+    siteIconPromises.set(key, loadSiteIcon(host, tabId, readOnly).finally(() => siteIconPromises.delete(key)));
+  }
+  return siteIconPromises.get(key);
+}
+
+chrome.permissions.onAdded.addListener(() => syncSidebar());
+chrome.permissions.onRemoved.addListener(() => syncSidebar());
+
 // ========== ブックマークの事前取得・定期更新 ==========
 
 const BOOKMARKS_REFRESH_ALARM = "bookmarks-cache-refresh";
@@ -657,11 +1038,14 @@ chrome.runtime.onInstalled.addListener(() => {
   Localizer.ready.then(() => Localizer.ensureFresh()).catch(() => {});
   ensureBookmarksRefreshAlarm().catch(() => {});
   runBackgroundRefresh();
+  // 更新で登録が消え、開いているページの列も古い拡張のものになるため、出し直す。
+  syncSidebar(true);
 });
 
 chrome.runtime.onStartup.addListener(() => {
   ensureBookmarksRefreshAlarm().catch(() => {});
   runBackgroundRefresh();
+  syncSidebar();
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -677,6 +1061,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   ) {
     runBackgroundRefresh();
   }
+  if (
+    areaName === "local" &&
+    (Object.hasOwn(changes, StorageKeys.SIDEBAR_ENABLED) ||
+      Object.hasOwn(changes, StorageKeys.ACCESS_TOKEN))
+  ) {
+    syncSidebar();
+  }
 });
 
 // Firefox の alarm はブラウザ再起動で消えるため、background 起動ごとに存在を確認する。
@@ -687,6 +1078,9 @@ ensureBookmarksRefreshAlarm().catch(() => {});
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   // 自拡張 (popup / background) 外からのメッセージは完全無視
   if (sender.id !== chrome.runtime.id) return false;
+  // Web ページ内の content script に許すのは、アイコン列を出すかどうかの確認だけ
+  const fromContentScript = sender.tab && !sender.url?.startsWith(chrome.runtime.getURL(""));
+  if (fromContentScript && request.action !== Actions.GET_SIDEBAR_STATE) return false;
 
   const handler = async () => {
     switch (request.action) {
@@ -715,6 +1109,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
       case Actions.GET_BOOKMARKS: {
         return refreshBookmarksCache(request.collectionId);
+      }
+
+      case Actions.OPEN_FROM_SIDEBAR: {
+        await openFromSidebar(request, sender.tab);
+        return { ok: true };
+      }
+
+      case Actions.GET_SITE_ICON: {
+        return { icon: await getSiteIcon(request.domain, sender.tab) };
+      }
+
+      case Actions.GET_SIDEBAR_STATE: {
+        return { visible: await isSidebarWanted() };
       }
 
       default:

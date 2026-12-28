@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "Aba atual"
   },
+  "settingsSidebar": {
+    "message": "Barra de ícones à esquerda"
+  },
+  "settingsSidebarOff": {
+    "message": "Desativada"
+  },
+  "settingsSidebarOn": {
+    "message": "Ativada"
+  },
+  "settingsSidebarHint": {
+    "message": "Mostra a coleção selecionada como ícones no lado esquerdo das páginas da web. Não aparece em páginas do navegador, como a de nova guia."
+  },
   "settingsTheme": {
     "message": "Tema"
   },

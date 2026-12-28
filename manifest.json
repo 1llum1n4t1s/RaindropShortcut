@@ -26,12 +26,23 @@
   "permissions": [
     "alarms",
     "identity",
+    "scripting",
     "storage"
   ],
   "host_permissions": [
     "https://api.raindrop.io/*",
     "https://raindrop.io/*",
     "https://support.kagayoi.com/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/sidebar/sidebar.html"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
   ],
   "browser_specific_settings": {
     "gecko": {

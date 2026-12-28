@@ -92,6 +92,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const collectionTree = $("#collection-tree");
   const themeBtns = $$(".theme-btn");
   const linkModeBtns = $$(".link-mode-btn");
+  const sidebarBtns = $$(".sidebar-btn");
   const btnLogout = $("#btn-logout");
 
   // ========== 読み上げ ==========
@@ -141,6 +142,29 @@ document.addEventListener("DOMContentLoaded", async () => {
       btn.classList.toggle("selected", selected);
       btn.setAttribute("aria-pressed", String(selected));
     });
+  }
+
+  function applySidebarEnabled(enabled) {
+    sidebarBtns.forEach((btn) => {
+      const selected = (btn.dataset.sidebar === "on") === enabled;
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    });
+  }
+
+  /** 列を出す・消す処理は、設定と権限の変化を見て background が行う。 */
+  async function setSidebarEnabled(enabled) {
+    // 権限の確認画面で popup が閉じても有効になるよう、設定は先に保存しておく。
+    // await を挟むとクリック操作とみなされず、権限を求められなくなる。
+    const saved = chrome.storage.local.set({ [StorageKeys.SIDEBAR_ENABLED]: enabled });
+    const granted = !enabled || await chrome.permissions
+      .request({ origins: [...SidebarPermissions.origins] })
+      .catch(() => false);
+    await saved;
+    if (!granted) await chrome.storage.local.set({ [StorageKeys.SIDEBAR_ENABLED]: false });
+    // 確認画面を待つ間に選び直されていることがあるため、保存した値に合わせる。
+    const stored = await chrome.storage.local.get(StorageKeys.SIDEBAR_ENABLED);
+    applySidebarEnabled(stored[StorageKeys.SIDEBAR_ENABLED] === true);
   }
 
   // ========== ブックマーク一覧レンダリング ==========
@@ -686,6 +710,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
+  sidebarBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setSidebarEnabled(btn.dataset.sidebar === "on"));
+  });
+
   searchInput.addEventListener("input", () => {
     syncSearchControls();
     onSearchInput();
@@ -705,12 +733,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       StorageKeys.SELECTED_COLLECTION,
       StorageKeys.LINK_OPEN_MODE,
       StorageKeys.BOOKMARKS_CACHE,
+      StorageKeys.SIDEBAR_ENABLED,
     ]),
     sendMessage({ action: Actions.CHECK_AUTH }).catch(() => null),
   ]);
 
   applyTheme(stored[StorageKeys.THEME_MODE] || ThemeMode.AUTO);
   applyLinkOpenMode(stored[StorageKeys.LINK_OPEN_MODE] || LinkOpenMode.NEW_TAB);
+
+  if (stored[StorageKeys.SIDEBAR_ENABLED] === true) {
+    // ブラウザ側で権限を外されていたら、オフとして見せる。
+    chrome.permissions.contains({ origins: [...SidebarPermissions.origins] })
+      .then(applySidebarEnabled, () => {});
+  }
 
   state.selectedCollection = stored[StorageKeys.SELECTED_COLLECTION] || null;
   collectionName.textContent = state.selectedCollection?.title || t("collectionAll", "All");

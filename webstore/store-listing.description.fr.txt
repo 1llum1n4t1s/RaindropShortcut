@@ -15,6 +15,9 @@ Extension Chrome qui affiche sous forme de liste compacte les favoris que vous a
 ・Choix de l’ouverture des liens
   Dans les paramètres, vous pouvez choisir d’ouvrir les favoris dans un « Nouvel onglet » ou dans l’« Onglet actuel ».
 
+・Barre d’icônes à gauche
+  Activez-la dans les paramètres pour aligner les favoris de la collection sélectionnée sous forme d’icônes à gauche des pages web et les ouvrir de là en un clic.
+
 ・Affichage rapide (cache local)
   La liste des favoris de la collection sélectionnée est récupérée en arrière-plan toutes les 5 minutes et enregistrée sur votre appareil.
   Un clic sur l’icône affiche aussitôt la liste enregistrée ; si plus de 5 minutes se sont écoulées depuis la dernière récupération, la liste la plus récente est récupérée sans retirer celle qui est affichée.

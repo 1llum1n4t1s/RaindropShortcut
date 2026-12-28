@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "当前标签页"
   },
+  "settingsSidebar": {
+    "message": "左侧图标栏"
+  },
+  "settingsSidebarOff": {
+    "message": "关闭"
+  },
+  "settingsSidebarOn": {
+    "message": "开启"
+  },
+  "settingsSidebarHint": {
+    "message": "在网页左侧以图标形式纵向显示所选收藏夹。新标签页等浏览器自带页面上不会显示。"
+  },
   "settingsTheme": {
     "message": "主题"
   },

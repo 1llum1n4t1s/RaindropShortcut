@@ -11,8 +11,14 @@ popup.js が `chrome.runtime.sendMessage` で background.js（Service Worker）�
 | `LOGOUT` | トークン削除 |
 | `GET_COLLECTIONS` | コレクション一覧（ルート + 子） |
 | `GET_BOOKMARKS` | 選択コレクションの全ブックマーク取得とキャッシュ更新 |
+| `OPEN_FROM_SIDEBAR` | アイコン列で押されたリンクを開く（Firefox は Web ページ内の iframe で `tabs` を使えないため） |
+| `GET_SITE_ICON` | アイコン列で、Google の favicon が小さいサイト本体の高解像度アイコンを取得 |
+| `SITE_ICON_FOUND` | background から開いている列へ、見つかったアイコンの反映を指示 |
+| `GET_SIDEBAR_STATE` | 左端のアイコン列を出すべきかの確認（content script から） |
+| `PING_SIDEBAR` | background から各タブへ、列の content script が生きているかの確認 |
+| `REMOVE_SIDEBAR` | background から各タブの content script へ、列の撤去を指示 |
 
-`onMessage` は `sender.id === chrome.runtime.id` のメッセージだけ処理する。非同期 handler は `.catch(e => sendResponse({ error: e.message }))` で必ず応答する。
+`onMessage` は `sender.id === chrome.runtime.id` のメッセージだけ処理し、content script からは `GET_SIDEBAR_STATE` 以外を受け付けない。非同期 handler は `.catch(e => sendResponse({ error: e.message }))` で必ず応答する。
 
 ## Background
 
@@ -28,6 +34,16 @@ popup.js が `chrome.runtime.sendMessage` で background.js（Service Worker）�
 
 3画面（ログイン / メイン / 設定）を `hidden` 属性で切り替える。キャッシュ（選択 ID 一致）を即描画し、ネットワークを待たない。起動時は検索欄へフォーカスし、画面を移るたびに移動先へフォーカスを移す。コレクションは見出しの popover と設定画面の両方で選べ、描画は `showCollections()` を共用する。取得エラーは `state.errorText` に持ち、解消するまで「空」と区別して再試行を出す（前回の一覧があれば黙って維持）。読み上げは常設の `#live-status` / `#live-alert` に集約する。一覧の Tab 停止点は1つで、行の移動は矢印キー。検索は `_titleLower` / `_domainLower` を事前計算したローカルフィルタ。`loadGeneration` で古い非同期ロードを破棄する。favicon は Google Favicon Service（`FAVICON_SIZE` で一元化、プライバシーポリシーに開示済み）。テーマは CSS カスタムプロパティ（`auto` は OS 追従、`light`/`dark` は `<html>` のクラス）。
 
+## 左端のアイコン列（src/sidebar/）
+
+設定 `sidebarEnabled`・ログイン中・任意権限（`SidebarPermissions`）がそろったときだけ、background の `syncSidebar()` が `frame.js` を content script として登録し、開いているタブへも注入する。欠けたら登録を外して列を消し、設定がオフなら権限も手放す。popup は設定の保存と権限の要求だけを行う（権限の確認画面で popup が閉じても、`permissions.onAdded` で有効になる）。
+
+`frame.js` は `sidebar.html` の iframe と左余白をページへ足すだけで、ブックマークは iframe 内の `sidebar.js` が `bookmarksCache` から描く（ページから一覧を読めないようにするため）。トークンを守るため、`storage.local` は `setAccessLevel` で content script から読めなくしている（API の無い Firefox を除く）。列の追加は `load` の後（遅いページは DOM 完成の2秒後）まで待つ。先に足すと、React 18 が `<html>` 全体を描き直すサイトがある。`frame.js` は再注入されるので、IIFE の外に束縛を作らない。
+
+アイコンは Google Favicon Service から取り、幅が `SIDEBAR_FAVICON_MIN_SIZE` 未満のときだけ background がサイト本体の `/apple-touch-icon.png` を取得する（Google の画像は、要求寸法を上げても大きくならない）。結果は「無かった」ことも含めて Cache Storage の `site-icons` に持ち（あり30日・なし7日）、列が不要になったら消す。書き込みは `syncSidebar()` と同じ列に並べ、消した後の書き戻しを防ぐ。IP アドレスと `.local` など社内専用の末尾のホスト名には通信せず、サイト側の指定でそこへ飛ばされないよう転送も追わない（www を付けて一度だけ取り直す）。それでも無いサイトは、そのサイトのタブに列が出たとき `tab.favIconUrl` から取る（`frame.js` がホスト名を iframe の URL の `#` で渡し、background が `sender.tab.url` で確かめる）。サイトやページから取ったアイコンは、そのサイトのタブに列が出たとき、前に確かめた日（UTC）より後なら裏で取り直す。取れなければ今のものを残す。アイコンの URL が転送されるサイトでは、転送を追わないため替わらない。シークレットのタブでは、保存済みのものを読むだけで取得も保存もしない。SVG は参照の入れ子で描画が終わらなくなるものがあるため、単純な図形だけのものを、許した要素と属性だけで組み立て直して使う。
+
+起動時に復元されるページは、content script の登録より先に読み込まれることがある。background はブラウザのセッションごとに一度、開いているタブへ `PING_SIDEBAR` を送り、応答の無いタブにだけ注入する。
+
 ## Storage（chrome.storage.local）
 
-`accessToken` / `refreshToken` / `tokenExpiry` / `selectedCollection`（`{ _id, title }` か null）/ `themeMode`（auto・light・dark）/ `linkOpenMode`（newTab・current）/ `bookmarksCache`（`{ collectionId, savedAt, items[] }`）。
+`accessToken` / `refreshToken` / `tokenExpiry` / `selectedCollection`（`{ _id, title }` か null）/ `themeMode`（auto・light・dark）/ `linkOpenMode`（newTab・current）/ `sidebarEnabled`（真偽値）/ `bookmarksCache`（`{ collectionId, savedAt, items[] }`）。

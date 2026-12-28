@@ -40,11 +40,12 @@ function installChrome({ bookmarks, collections, stored, refresh }) {
         return reply;
       },
     },
-    storage: { local: { get: async () => stored, set: async () => {}, remove: async () => {} } },
+    storage: { local: { get: async () => stored, set: async (values) => { Object.assign(stored, values); window.calls.push({ saved: values }); }, remove: async () => {} } },
     tabs: {
       create: async ({ url }) => { window.calls.push({ opened: url }); },
       update: async () => {},
     },
+    permissions: { contains: async () => false, request: async () => false },
     i18n: { getMessage: () => "", getUILanguage: () => "en" },
   };
 }
@@ -206,9 +207,13 @@ test("ポップアップの操作", { timeout: 60_000 }, async (t) => {
       await page.click('[data-theme="dark"]');
       await page.click('[data-mode="current"]');
       assert.deepEqual(
-        await page.$$eval('[aria-pressed="true"]', (els) => els.map((el) => el.dataset.mode ?? el.dataset.theme)),
-        ["current", "dark"],
+        await page.$$eval('[aria-pressed="true"]', (els) => els.map((el) => el.dataset.mode ?? el.dataset.sidebar ?? el.dataset.theme)),
+        ["current", "off", "dark"],
       );
+      // 権限を断ると、アイコン列はオフのままにする。
+      await page.click('[data-sidebar="on"]');
+      await page.waitForFunction(() => window.calls.some((call) => call.saved?.sidebarEnabled === false));
+      assert.equal(await page.$eval('[data-sidebar="off"]', (el) => el.ariaPressed), "true");
       await page.click("#btn-back");
       assert.equal(await focused(page), "btn-settings");
       await page.click("#btn-settings");

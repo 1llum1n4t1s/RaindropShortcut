@@ -86,6 +86,12 @@ function createHarness({
       },
       onChanged,
     },
+    permissions: {
+      contains: async () => false,
+      onAdded: createEvent(),
+      onRemoved: createEvent(),
+    },
+    scripting: { getRegisteredContentScripts: async () => [] },
     alarms: {
       async get(name) {
         return alarms.get(name);

@@ -49,6 +49,10 @@ async function verifyExtensionPackage(archivePath, browser, expectedVersion) {
     "src/popup/popup.html",
     "src/popup/popup.js",
     "src/popup/popup.css",
+    "src/sidebar/frame.js",
+    "src/sidebar/sidebar.html",
+    "src/sidebar/sidebar.js",
+    "src/sidebar/sidebar.css",
   ]) {
     assert.ok(payload.has(filename), `missing required source: ${filename}`);
   }

@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "Aktueller Tab"
   },
+  "settingsSidebar": {
+    "message": "Symbolleiste links"
+  },
+  "settingsSidebarOff": {
+    "message": "Aus"
+  },
+  "settingsSidebarOn": {
+    "message": "Ein"
+  },
+  "settingsSidebarHint": {
+    "message": "Zeigt die ausgewählte Sammlung als Symbole am linken Rand von Webseiten. Auf Browserseiten wie der Seite „Neuer Tab“ erscheint sie nicht."
+  },
   "settingsTheme": {
     "message": "Design"
   },

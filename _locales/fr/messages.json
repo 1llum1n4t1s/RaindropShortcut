@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "Onglet actuel"
   },
+  "settingsSidebar": {
+    "message": "Barre d’icônes à gauche"
+  },
+  "settingsSidebarOff": {
+    "message": "Désactivée"
+  },
+  "settingsSidebarOn": {
+    "message": "Activée"
+  },
+  "settingsSidebarHint": {
+    "message": "Affiche la collection sélectionnée sous forme d’icônes à gauche des pages web. Elle n’apparaît pas sur les pages du navigateur, comme la page Nouvel onglet."
+  },
   "settingsTheme": {
     "message": "Thème"
   },

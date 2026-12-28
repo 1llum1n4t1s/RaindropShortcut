@@ -15,6 +15,9 @@ Extensão do Chrome que mostra em uma lista compacta os favoritos que você salv
 ・Escolha de como os links abrem
   Nas configurações, você escolhe se os favoritos abrem em uma "Nova aba" ou na "Aba atual".
 
+・Barra de ícones à esquerda
+  Ao ativá-la nas configurações, os favoritos da coleção selecionada aparecem como ícones no lado esquerdo das páginas da web e podem ser abertos dali com um clique.
+
 ・Exibição rápida (cache local)
   A lista de favoritos da coleção selecionada é obtida em segundo plano a cada 5 minutos e salva no seu dispositivo.
   Ao clicar no ícone, a lista salva aparece imediatamente; se já se passaram mais de 5 minutos desde a última obtenção, a lista mais recente é obtida sem tirar da tela a que já está sendo exibida.

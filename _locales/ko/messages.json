@@ -87,6 +87,18 @@
   "settingsOpenCurrentTab": {
     "message": "현재 탭"
   },
+  "settingsSidebar": {
+    "message": "왼쪽 아이콘 막대"
+  },
+  "settingsSidebarOff": {
+    "message": "끔"
+  },
+  "settingsSidebarOn": {
+    "message": "켬"
+  },
+  "settingsSidebarHint": {
+    "message": "선택한 컬렉션을 웹페이지 왼쪽에 아이콘으로 세로로 표시합니다. 새 탭 등 브라우저 자체 페이지에는 표시되지 않습니다."
+  },
   "settingsTheme": {
     "message": "테마"
   },
