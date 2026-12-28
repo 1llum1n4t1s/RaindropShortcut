@@ -692,6 +692,16 @@ for (const pendingStage of ["fetch", "json"]) {
   });
 }
 
+test("API 応答の本文を受信中の切断やタイムアウトは、通信の失敗として返す", async () => {
+  for (const failure of [new TypeError("network error"), new DOMException("timed out", "TimeoutError")]) {
+    const harness = createHarness({
+      fetchHandler: async () => ({ ok: true, status: 200, json: async () => { throw failure; } }),
+    });
+    const result = await harness.run("refreshSelectedBookmarksCache()");
+    assert.equal(result.error, "network");
+  }
+});
+
 test("API 応答の JSON 解析失敗は呼び出し元へ伝える", async () => {
   const parseError = new SyntaxError("ダミー応答の解析失敗");
   const harness = createHarness({

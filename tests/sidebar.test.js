@@ -54,7 +54,7 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
       return response.writeHead(200, { "Content-Type": "image/svg+xml" }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M0 0h8v8H0z"/></svg>');
     }
     const slow = request.url === "/slow" ? "<img src='/pending.png'>" : "";
-    response.writeHead(200, headers).end("<!DOCTYPE html><html style='margin-left: 7px'><title>page</title>" + ({ "/with-icon": "<link rel=icon href=/icon.svg>", "/broken-icon": "<link rel=icon href=/unsafe.svg>" }[request.url] ?? "") + "<body>page" + slow + "</body></html>");
+    response.writeHead(200, headers).end((request.url === "/quirks" ? "" : "<!DOCTYPE html>") + "<html style='margin-left: 7px'><title>page</title>" + ({ "/with-icon": "<link rel=icon href=/icon.svg>", "/broken-icon": "<link rel=icon href=/unsafe.svg>" }[request.url] ?? "") + "<body>page" + slow + "</body></html>");
   });
   let browser;
   try {
@@ -160,6 +160,123 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
       }, FRAME);
       assert.equal(kept, 1);
       await page.reload();
+    });
+
+    await t.test("画面を基準に置かれたメニューやヘッダーも、列に重ねない", async () => {
+      const fixed = await open("/");
+      await sidebarOf(fixed);
+      await fixed.evaluate(() => {
+        document.body.insertAdjacentHTML("beforeend", `<style>
+          #app { position: absolute; top: 0; left: 0; right: 0; height: 100px }
+          #bar { position: fixed; top: 0; left: 0; width: 100%; height: 40px; padding: 0 5px; box-sizing: border-box }
+          #menu { position: fixed; top: 40px; bottom: 0; left: 0; width: 200px }
+          #menu.closed { left: -200px }
+          #wide { position: fixed; top: 100px; width: 100%; height: 30px }
+          #far { position: fixed; top: 60px; left: 300px; width: 50px; height: 50px }
+        </style><div id="app"><div id="bar">bar</div><div id="menu" style="margin-left: 0px">menu</div><div id="wide">wide</div></div><div id="far">far</div><div id="widget"></div>`);
+        // Web Components の中に固定された要素。
+        document.getElementById("widget").attachShadow({ mode: "open" }).innerHTML =
+          '<div style="position: fixed; bottom: 0; left: 0; width: 100px; height: 60px">widget</div>';
+      });
+      const boxes = () => fixed.evaluate(() => ["app", "bar", "menu", "far"].map((id) => {
+        const { left, right } = document.getElementById(id).getBoundingClientRect();
+        return [left, right];
+      }));
+      await fixed.waitForFunction(() => document.getElementById("menu").getBoundingClientRect().left === 48, { timeout: 5_000 });
+      const width = await fixed.evaluate(() => document.documentElement.clientWidth);
+      const { right } = await fixed.$eval("#bar", (el) => el.getBoundingClientRect().toJSON());
+      assert.equal(right, width);
+      assert.deepEqual(await boxes(), [[48, width], [48, width], [48, 248], [300, 350]]);
+      assert.equal(await fixed.$eval("#wide", (el) => el.getBoundingClientRect().right), width);
+      const widgetLeft = () => fixed.$eval("#widget", (el) => el.shadowRoot.firstElementChild.getBoundingClientRect().left);
+      assert.equal(await widgetLeft(), 48);
+      // 閉じたメニューは、列の後ろに収まる。
+      await fixed.$eval("#menu", (el) => el.classList.add("closed"));
+      assert.deepEqual((await boxes())[2], [-152, 48]);
+      await fixed.$eval("#menu", (el) => el.classList.remove("closed"));
+      await setStorage({ sidebarEnabled: false });
+      await fixed.waitForSelector(FRAME, { hidden: true, timeout: 5_000 });
+      assert.deepEqual(await boxes(), [[0, width], [0, width], [0, 200], [300, 350]]);
+      assert.equal(await fixed.$eval("#menu", (el) => el.style.cssText), "margin-left: 0px;");
+      assert.equal(await widgetLeft(), 0);
+      await setStorage({ sidebarEnabled: true });
+      await sidebarOf(fixed);
+      await fixed.waitForFunction(() => document.getElementById("menu").getBoundingClientRect().left === 48, { timeout: 5_000 });
+
+      // ページ側が余白や幅を変えても追従する。
+      await fixed.evaluate(() => document.body.insertAdjacentHTML("beforeend", `<style>
+        #drawer { position: fixed; top: 200px; left: 0; width: 200px; height: 60px; margin-left: 0; transition: margin-left 600ms }
+        #drawer.closed { margin-left: -200px }
+        #centered { position: fixed; top: 280px; left: 0; right: 0; width: 100%; max-width: 700px; margin: 0 auto; height: 30px }
+        #translated { position: fixed; top: 320px; left: 50%; width: 100%; transform: translateX(-50%); height: 30px }
+        #tip { position: fixed; top: 360px; left: 0; width: 50px; height: 30px }
+      </style><div id="drawer" class="closed"></div><div id="centered"></div><div id="translated"></div><div id="tip"></div>`));
+      const leftIs = (id, left) => fixed.waitForFunction((name, expected) =>
+        Math.abs(document.getElementById(name).getBoundingClientRect().left - expected) < 0.6, { timeout: 5_000 }, id, left);
+      await fixed.$eval("#drawer", (el) => el.classList.remove("closed"));
+      await leftIs("drawer", 48);
+      await fixed.$eval("#drawer", (el) => el.classList.add("closed"));
+      await leftIs("drawer", -152);
+      await fixed.$eval("#drawer", (el) => el.classList.remove("closed"));
+      await leftIs("drawer", 48);
+      await leftIs("translated", 48);
+      assert.equal(await fixed.$eval("#translated", (el) => el.getBoundingClientRect().right), width);
+      await leftIs("tip", 48);
+      await fixed.$eval("#tip", (el) => { el.style.transform = "translateX(300px)"; });
+      await leftIs("tip", 300);
+      await fixed.setViewport({ width: 720, height: 600 });
+      await leftIs("centered", 48);
+      await fixed.setViewport({ width: 1200, height: 600 });
+      await leftIs("centered", 250);
+      await fixed.setViewport({ width: 800, height: 600 });
+      await leftIs("bar", 48);
+
+      // ページがアニメーションを取り消しても、ずらし直す。
+      await fixed.$eval("#menu", (el) => { for (const animation of el.getAnimations()) animation.cancel(); el.classList.add("again"); });
+      await leftIs("menu", 48);
+      // 右端を基準に置いた要素も動かし、動かせない要素は幅を縮めずそのままにする。
+      await fixed.evaluate(() => document.body.insertAdjacentHTML("beforeend", `<style>@keyframes late { from { visibility: hidden } to { visibility: visible } }</style>
+        <div id="right" style="position: fixed; top: 400px; right: 580px; width: 200px; height: 30px"></div>
+        <div id="locked" style="position: fixed; top: 440px; left: 0; width: 100%; height: 30px; margin: 0 !important"></div>
+        <div id="late" style="position: fixed; top: 480px; left: 0; width: 50px; height: 30px; animation: late 700ms step-end both"></div>`));
+      await leftIs("right", 68);
+      await leftIs("late", 48);
+      assert.deepEqual(await fixed.$eval("#locked", (el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]), [0, 800]);
+
+      // 印刷・要素の全画面・拡張の更新でも、ずれを残さない。
+      assert.equal(await fixed.evaluate(() => {
+        window.dispatchEvent(new Event("beforeprint"));
+        const { left } = document.getElementById("menu").getBoundingClientRect();
+        window.dispatchEvent(new Event("afterprint"));
+        return left;
+      }), 0);
+      await leftIs("menu", 48);
+      await fixed.bringToFront();
+      await fixed.$eval("#app", (el) => el.requestFullscreen());
+      await leftIs("menu", 0);
+      await fixed.evaluate(() => document.exitFullscreen());
+      await leftIs("menu", 48);
+      await fixed.evaluate(() => { document.body.style.cssText = "position: fixed; left: 0; width: 100%; margin: 0"; });
+      await fixed.waitForFunction(() => document.body.getBoundingClientRect().left === 48, { timeout: 5_000 });
+      await setStorage({ sidebarEnabled: false });
+      await fixed.waitForSelector(FRAME, { hidden: true, timeout: 5_000 });
+      assert.deepEqual(await fixed.evaluate(() => [document.body.getBoundingClientRect().left, document.getAnimations().filter(({ id }) => id !== "").length]), [0, 0]);
+      await setStorage({ sidebarEnabled: true });
+      await sidebarOf(fixed);
+      await fixed.close();
+
+      // 互換モードのページでも、全幅のヘッダーが右へはみ出さない。
+      const quirks = await open("/quirks");
+      await sidebarOf(quirks);
+      assert.equal(await quirks.evaluate(() => document.compatMode), "BackCompat");
+      await quirks.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div id="bar" style="position: fixed; top: 0; left: 0; width: 100%; height: 40px"></div>'));
+      await quirks.waitForFunction(() => {
+        const { left, right } = document.getElementById("bar").getBoundingClientRect();
+        return left === 48 && right === document.body.clientWidth;
+      }, { timeout: 5_000 });
+      await quirks.close();
+      await page.bringToFront();
+      await sidebarOf(page);
     });
 
     await t.test("件数が多いときは少しずつ並べ、End で末尾まで届く", async () => {
@@ -407,6 +524,11 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
 
     await t.test("拡張の更新後も列は1つで、無効にすると余白まで元に戻る", async () => {
       await page.$eval(FRAME, (frame) => { frame.dataset.old = "true"; });
+      await page.evaluate(() => document.body.insertAdjacentHTML("beforeend",
+        '<div id="fixed-bar" style="position: fixed; top: 0; left: 0; width: 100px; height: 60px"></div>'));
+      const barAt = (left) => page.waitForFunction((expected) =>
+        document.getElementById("fixed-bar").getBoundingClientRect().left === expected, { timeout: 5_000 }, left);
+      await barAt(48);
       // 余白だけ付いて列がまだ無い、読み込み中のページも引き継ぐ。
       const loading = await browser.newPage();
       await loading.goto(`${origin}/slow`, { waitUntil: "domcontentloaded" });
@@ -425,6 +547,7 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
         return [during, document.querySelectorAll(selector).length];
       }, FRAME);
       assert.deepEqual(printed, [0, 1]);
+      await barAt(48);
       const popup = await browser.newPage();
       await popup.goto(target.url().replace("background/background.js", "popup/popup.html"));
       await popup.evaluate(() => chrome.storage.local.set({ sidebarEnabled: false }));
@@ -432,6 +555,7 @@ test("左端のアイコン列を実際の拡張機能で出し入れできる",
         await target.waitForFunction(() => document.documentElement.style.marginLeft === "7px", { timeout: 5_000 });
         assert.equal(await target.$(FRAME), null);
       }
+      await barAt(0);
     });
   } finally {
     await browser?.close();

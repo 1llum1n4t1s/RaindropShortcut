@@ -216,4 +216,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && WatchedKeys.some((key) => Object.hasOwn(changes, key))) refresh();
 });
 
-Localizer.ready.then(refresh);
+// 画像の応答が遅くても、ページの読み込み表示を長引かせないよう、この枠の読み込みが済んでから並べる。
+const loaded = new Promise((resolve) => {
+  if (document.readyState === "complete") resolve();
+  else window.addEventListener("load", resolve, { once: true });
+});
+Promise.all([Localizer.ready, loaded]).then(refresh);

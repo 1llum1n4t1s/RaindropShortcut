@@ -418,7 +418,14 @@ async function apiFetch(path, expectedGeneration = sessionGeneration) {
       : { error };
   }
 
-  const json = await res.json();
+  let json;
+  try {
+    json = await res.json();
+  } catch (error) {
+    // 本文の受信中の切断・タイムアウトも通信の失敗とする。壊れた JSON は呼び出し元へ伝える。
+    if (error.name === "SyntaxError") throw error;
+    return { error: "network" };
+  }
   if (auth.generation !== sessionGeneration) {
     return { error: "unauthorized" };
   }
@@ -703,6 +710,7 @@ async function shrinkIcon(bitmap) {
   const width = bitmap.width * scale;
   const height = bitmap.height * scale;
   context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
+  bitmap.close();
   const png = await canvas.convertToBlob({ type: "image/png" });
   const binary = Array.from(new Uint8Array(await png.arrayBuffer()), (byte) => String.fromCharCode(byte)).join("");
   return `data:image/png;base64,${btoa(binary)}`;
@@ -718,7 +726,9 @@ async function fetchSiteIcon(url) {
   if (!response.ok) return "";
   const bitmap = await createImageBitmap(await response.blob());
   const large = Math.min(bitmap.width, bitmap.height) >= SharedConfig.SIDEBAR_FAVICON_MIN_SIZE;
-  return large ? shrinkIcon(bitmap) : "";
+  if (large) return shrinkIcon(bitmap);
+  bitmap.close();
+  return "";
 }
 
 function isSameSite(a, b) {
