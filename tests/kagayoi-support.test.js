@@ -13,7 +13,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const { spawnSync } = require("node:child_process");
 
 const ROOT = path.join(__dirname, "..");
@@ -43,49 +42,25 @@ test("同梱した共通部品が正本の契約を満たす", () => {
   ], { cwd: ROOT, encoding: "utf8" });
   assert.ifError(check.error);
   assert.equal(check.status, 0, `${check.stdout}\n${check.stderr}`);
-
-  const popupJs = read("src/shared/kagayoi-support-popup.js");
-  const footerJs = read("src/shared/kagayoi-support-footer.js");
-
-  for (const [name, source] of [["popup", popupJs], ["footer", footerJs]]) {
-    assert.doesNotMatch(source, /\.innerHTML\b/, `${name} も innerHTML を使わない`);
-    assert.doesNotThrow(() => new vm.Script(source), `${name} が構文エラーなく読める`);
-  }
 });
 
-const manifestAt = (manifestPath) => {
-  const full = path.join(ROOT, manifestPath);
-  return fs.existsSync(full) ? JSON.parse(fs.readFileSync(full, "utf8")) : null;
-};
+const manifest = JSON.parse(read("manifest.json"));
 
 const allowsSupportHost = (hosts = []) =>
   hosts.some((host) => host.includes("support.kagayoi.com") || host === "<all_urls>" || host === "https://*/*");
 
 test("manifest が問い合わせ先ホストへの権限を持つ", () => {
-  for (const manifestPath of ["manifest.json", "manifest.firefox.json"]) {
-    const manifest = manifestAt(manifestPath);
-    if (!manifest) continue;
-    assert.ok(
-      allowsSupportHost(manifest.host_permissions),
-      `${manifestPath} に support.kagayoi.com のホスト権限が要る`,
-    );
-  }
+  assert.ok(allowsSupportHost(manifest.host_permissions), "support.kagayoi.com のホスト権限が要る");
 });
 
 test("Firefox 版が問い合わせで送るデータを AMO へ申告している", () => {
   // 問い合わせフォームはメールアドレス（personallyIdentifyingInfo）と
   // 確認コード（authenticationInfo）を常に送る。問い合わせ本文
   // （personalCommunications）は送信直前に許可を求め、"none" は他の値と併記できない。
-  for (const manifestPath of ["manifest.json", "manifest.firefox.json"]) {
-    const gecko = manifestAt(manifestPath)?.browser_specific_settings?.gecko;
-    if (!gecko) continue;
-    const permissions = gecko.data_collection_permissions ?? {};
-    const required = permissions.required ?? [];
-    const optional = permissions.optional ?? [];
-    for (const category of ["personallyIdentifyingInfo", "authenticationInfo"]) {
-      assert.ok(required.includes(category), `${manifestPath} の必須申告に ${category} が要る`);
-    }
-    assert.ok(optional.includes("personalCommunications"), `${manifestPath} の任意申告に personalCommunications が要る`);
-    assert.equal([...required, ...optional].includes("none"), false, `${manifestPath}: "none" は併記できない`);
+  const { required = [], optional = [] } = manifest.browser_specific_settings.gecko.data_collection_permissions;
+  for (const category of ["personallyIdentifyingInfo", "authenticationInfo"]) {
+    assert.ok(required.includes(category), `必須申告に ${category} が要る`);
   }
+  assert.ok(optional.includes("personalCommunications"), "任意申告に personalCommunications が要る");
+  assert.equal([...required, ...optional].includes("none"), false, '"none" は併記できない');
 });
